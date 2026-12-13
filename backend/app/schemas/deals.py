@@ -2,7 +2,7 @@ from datetime import datetime
 from enum import Enum
 from typing import Optional
 
-from pydantic import BaseModel
+from schemas.provenance import Provenance
 
 
 class DealType(str, Enum):
@@ -14,7 +14,12 @@ class DealType(str, Enum):
     FREE_ITEM = "free_item"
 
 
-class DealSummary(BaseModel):
+class DealSummary(Provenance):
+    restaurant_name: str | None = None
+    address: str | None = None
+    location_id: int | None = None
+    price_cents: int | None = None
+    channel: str | None = None
     id: int
     restaurant_id: int
     menu_item_id: Optional[int] = None

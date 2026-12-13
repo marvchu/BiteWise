@@ -77,6 +77,7 @@ def seed_test_data(db):
 @pytest.fixture()
 def db():
     session = TestingSessionLocal()
+    session.info["legacy_test_fixtures"] = True
     seed_test_data(session)
     try:
         yield session
@@ -86,6 +87,7 @@ def db():
 
 def override_get_db():
     session = TestingSessionLocal()
+    session.info["legacy_test_fixtures"] = True
     seed_test_data(session)
     try:
         yield session

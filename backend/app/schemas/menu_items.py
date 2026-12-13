@@ -1,10 +1,20 @@
+from datetime import datetime
 from typing import Optional
-from pydantic import BaseModel
+
 from schemas.locations import LocationSummary
+from schemas.provenance import Provenance
 
 
-class MenuItem(BaseModel):
+class MenuItem(Provenance):
     """Raw menu item data, as it would come from the database."""
+
+    kind: str | None = None
+    cuisine: str | None = None
+    channel: str | None = None
+    open_now: bool | None = None
+    required_modifier_cents: int | None = None
+    expires_at: datetime | None = None
+    conflicting_sources: bool = False
     id: int
     restaurant_id: int
     restaurant_name: Optional[str] = None
@@ -23,4 +33,5 @@ class MenuItemWithMetrics(MenuItem):
 
     calories_per_dollar is None when price or calorie data is unavailable.
     """
+
     calories_per_dollar: Optional[float] = None

@@ -1,10 +1,10 @@
 from datetime import datetime
 from typing import Optional
 
-from pydantic import BaseModel
+from schemas.provenance import Provenance
 
 
-class FreeFoodEventSummary(BaseModel):
+class FreeFoodEventSummary(Provenance):
     id: int
     title: str
     host_name: str

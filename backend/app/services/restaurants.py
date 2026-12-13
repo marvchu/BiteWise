@@ -1,11 +1,9 @@
 from typing import Optional
 
-from sqlalchemy.orm import Session
-
 from models.restaurant import Restaurant as RestaurantModel
 from schemas.restaurants import RestaurantDetail, RestaurantSearchResult
 from services.menu_items import list_menu_items
-from services.distance import nearest_location
+from sqlalchemy.orm import Session
 
 
 def restaurant_address(restaurant: RestaurantModel) -> str | None:
@@ -21,7 +19,9 @@ def search_restaurants(
 ) -> list[RestaurantSearchResult]:
     """Return restaurants with menu items matching the food query and budget."""
     normalized_query = query.strip().casefold() if query else None
-    eligible_items = list_menu_items(db, max_price=max_price, sort="price", coordinates=coordinates)
+    eligible_items = list_menu_items(
+        db, max_price=max_price, sort="price", coordinates=coordinates
+    )
     results: list[RestaurantSearchResult] = []
 
     for restaurant in db.query(RestaurantModel).all():
@@ -32,13 +32,20 @@ def search_restaurants(
             and (
                 normalized_query is None
                 or normalized_query in item.name.casefold()
-                or (item.category is not None and normalized_query in item.category.casefold())
+                or (
+                    item.category is not None
+                    and normalized_query in item.category.casefold()
+                )
             )
         ]
         if not matching_items:
             continue
 
-        location, distance = nearest_location(restaurant.locations, coordinates)
+        closest = min(
+            matching_items,
+            key=lambda i: (i.distance_miles is None, i.distance_miles or 0),
+        )
+        location, distance = closest.location, closest.distance_miles
         results.append(
             RestaurantSearchResult(
                 id=restaurant.id,
@@ -51,11 +58,14 @@ def search_restaurants(
         )
 
     if sort == "distance_miles":
-        return sorted(results, key=lambda result: (
-            result.distance_miles is None,
-            result.distance_miles or 0,
-            result.lowest_matching_price,
-        ))
+        return sorted(
+            results,
+            key=lambda result: (
+                result.distance_miles is None,
+                result.distance_miles or 0,
+                result.lowest_matching_price,
+            ),
+        )
     return sorted(results, key=lambda result: result.lowest_matching_price)
 
 
@@ -65,12 +75,15 @@ def get_restaurant(db: Session, restaurant_id: int) -> Optional[RestaurantDetail
         return None
 
     menu_items = [
-        item for item in list_menu_items(db, sort="price")
+        item
+        for item in list_menu_items(db, sort="price")
         if item.restaurant_id == restaurant_id
     ]
     return RestaurantDetail(
         id=restaurant.id,
         name=restaurant.name,
-        address=restaurant_address(restaurant),
+        address=menu_items[0].location.address
+        if menu_items and menu_items[0].location
+        else restaurant_address(restaurant),
         menu_items=menu_items,
     )

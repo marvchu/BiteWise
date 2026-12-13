@@ -13,3 +13,6 @@ pydantic-settings
 # Testing
 pytest
 httpx
+
+Pillow>=11
+tzdata

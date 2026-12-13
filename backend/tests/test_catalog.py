@@ -162,3 +162,59 @@ def test_jobs(catalog):
 def test_fetch_requires_permission(monkeypatch):
     monkeypatch.delenv("BITEWISE_REFRESH_HOSTS", raising=False)
     assert fetch(dict(url="https://example.org"))["stop"]
+
+
+from services.catalog import history, notices, prices
+from services.menu_items import list_menu_items
+
+
+def test_publication(catalog):
+    db = catalog
+    s = register(db, spec())
+    p = snapshot()
+    ingest(db, s.id, p)
+    meal = list(prices(db))[0]
+    assert (
+        meal.price == 9.95
+        and meal.source_type == "official_menu"
+        and meal.availability_unconfirmed
+    )
+    assert not list(prices(db, at=now() + 15 * 86400))
+    assert not list_menu_items(db, max_price=9)
+    ingest(db, s.id, dict(snapshot(price="7.00"), observed=now() - 30))
+    assert history(db, meal.id)[0]["points"][1]["change_cents"] == -195
+    other = register(db, spec(external_id="second", reliability="reviewed"))
+    ingest(db, other.id, dict(snapshot(price="5.00"), observed=now() - 10))
+    current = list(prices(db))[0]
+    assert current.price == 8 and current.conflicting_sources
+    ingest(db, s.id, dict(snapshot(removed=True), observed=now()))
+    assert not list(prices(db))
+
+
+def test_expiration(catalog):
+    db = catalog
+    t = now()
+    for kind in ("event", "student_discount"):
+        s = register(
+            db,
+            spec(topic="event" if kind == "event" else "promotion", external_id=kind),
+        )
+        row = dict(
+            kind=kind,
+            title="Lunch",
+            starts=t - 1,
+            ends=t + 30,
+            host="club",
+            venue="hall",
+            restrictions="ID",
+        )
+        ingest(db, s.id, dict(snapshot(), offers=[row]))
+    assert all(notices(db, t))
+    assert notices(db, t + 30) == ([], [])
+
+
+def test_untrusted_and_legacy_hidden(catalog):
+    db = catalog
+    s = register(db, spec(reliability="community"))
+    ingest(db, s.id, snapshot())
+    assert not list_menu_items(db)
