@@ -16,3 +16,7 @@ httpx
 
 Pillow>=11
 tzdata
+# Data acquisition (free, local)
+beautifulsoup4
+lxml
+pypdf

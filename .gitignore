@@ -10,3 +10,9 @@ dist/
 
 # OS / editor
 .DS_Store
+
+# Data acquisition: raw HTTP cache, logs and third-party snapshots stay local
+backend/data/acquisition/cache/
+backend/data/acquisition/logs/
+backend/data/acquisition/raw/
+backend/data/acquisition/runs/
