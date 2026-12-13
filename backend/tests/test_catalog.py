@@ -1,10 +1,10 @@
 import pytest
+from db.base import Base
+from ingestion.catalog import ingest, money, now, register
+from models.catalog import Evidence, Notice, Observation, Review, Variant
 from sqlalchemy import create_engine
 from sqlalchemy.orm import Session
 from sqlalchemy.pool import StaticPool
-from db.base import Base
-from ingestion.catalog import ingest, register, now, money, DAY
-from models.catalog import Review, Observation, Evidence, Variant, Notice
 
 
 @pytest.fixture
@@ -121,3 +121,44 @@ def test_notices(catalog):
         dict(observed=now(), evidence="post", offers=[event, dict(event, ends=1)]),
     )
     assert catalog.query(Notice).count() == catalog.query(Review).count() == 1
+
+
+from ingestion.fetch import fetch
+from ingestion.jobs import claim, enqueue, finish
+from models.catalog import Job
+
+
+def test_jobs(catalog):
+    db = catalog
+    t = now()
+    s = register(db, spec(permitted=True))
+    token = claim(db, t)
+    assert enqueue(db, s, t).id == token[0]
+    assert claim(db, t) is None
+    finish(db, token, dict(payload=snapshot(), digest="abc", etag="etag"), t + 1, 10)
+    db.flush()
+    assert s.fetched and s.extracted and s.verified_price
+    first = s.verified_price
+    token = claim(db, s.due)
+    assert token[2]["etag"] == "etag"
+    finish(db, token, dict(unchanged=True), s.due + 1, 10)
+    db.flush()
+    assert s.verified_price == first and s.version == 1
+    t = s.due
+    token = claim(db, t)
+    finish(db, token, dict(payload={}, digest="xyz"), t, 1)
+    db.flush()
+    assert s.digest == "abc" and db.query(Observation).count() == 1
+    assert claim(db, t + 1) is None
+    token = claim(db, t + 3600)
+    assert token[1] == 2
+    assert claim(db, t + 3800) is None
+    token = claim(db, t + 7500)
+    finish(db, token, dict(error="timeout"), t + 7501, 10)
+    db.flush()
+    assert not s.permitted and db.get(Job, token[0]).state == "failed"
+
+
+def test_fetch_requires_permission(monkeypatch):
+    monkeypatch.delenv("BITEWISE_REFRESH_HOSTS", raising=False)
+    assert fetch(dict(url="https://example.org"))["stop"]

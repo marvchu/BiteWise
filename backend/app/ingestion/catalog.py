@@ -7,19 +7,10 @@ import time
 import unicodedata
 from decimal import Decimal
 from difflib import SequenceMatcher
-from typing import Literal, Annotated
+from typing import Annotated, Literal
 from urllib.parse import urlsplit
 
-from pydantic import (
-    BaseModel,
-    ConfigDict,
-    Field,
-    StrictInt,
-    StringConstraints,
-    ValidationError,
-)
-from sqlalchemy import text
-from models import Location, Restaurant, MenuItem
+from models import Location, MenuItem, Restaurant
 from models.catalog import (
     Branch,
     Category,
@@ -28,10 +19,19 @@ from models.catalog import (
     Observation,
     Review,
     Source,
-    Variant,
     Submission,
+    Variant,
+)
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    StrictInt,
+    StringConstraints,
+    ValidationError,
 )
 from services.distance import distance_miles
+from sqlalchemy import text
 
 DAY = 86400
 INTERVAL = {
