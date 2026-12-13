@@ -1,5 +1,5 @@
 import { Rail } from './Browse.jsx'
-import { useEffect, useState } from 'react'
+import { useFreshNotices } from '../hooks/useFreshNotices.js'
 
 const options = {
   kind: [
@@ -108,14 +108,7 @@ export function EvidenceLine({ item }) {
 }
 
 export function Announcements({ title, records, empty }) {
-  const [time, setTime] = useState(Date.now)
-  useEffect(() => {
-    const timer = setInterval(() => setTime(Date.now()), 15000)
-    return () => clearInterval(timer)
-  }, [])
-  const visible = records.filter(
-    (r) => Date.parse(r.ends_at) > time && Date.parse(r.last_checked) + 7 * 86400000 > time,
-  )
+  const visible = useFreshNotices(records)
   if (!visible.length)
     return empty ? (
       <div className="empty-state">
@@ -135,7 +128,7 @@ export function Announcements({ title, records, empty }) {
           </h3>
           <p>
             {r.restaurant_name || r.host_name} · {r.address || r.location_name}{' '}
-            {r.channel?.replaceAll('_', ' ')}
+            {r.channel !== 'unknown' && r.channel?.replaceAll('_', ' ')}
           </p>
           <p>
             {new Date(r.starts_at).toLocaleString()} – {new Date(r.ends_at).toLocaleString()}

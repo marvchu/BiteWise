@@ -918,3 +918,39 @@
     scroll-behavior: auto !important;
   }
 }
+
+.branch-offer {
+  background: var(--color-hero);
+  border-radius: var(--radius-sm);
+  padding: 0 12px;
+  margin-top: 10px;
+  font-size: var(--body);
+}
+.branch-offer summary {
+  padding: 12px 0;
+  font-weight: 650;
+  cursor: pointer;
+}
+.branch-offer[open] {
+  padding-bottom: 12px;
+}
+.app-shell .chip:has(option:checked:not([value=''])):not(label) {
+  border-color: var(--accent);
+  font-weight: 700;
+}
+.app-shell .skeleton > div:before,
+.app-shell .skeleton > div:after {
+  content: '';
+  position: absolute;
+  left: 6%;
+  top: 58%;
+  width: 80%;
+  height: 18px;
+  border-radius: 5px;
+  background: var(--soft);
+}
+.app-shell .skeleton > div:after {
+  top: 71%;
+  width: 54%;
+  height: 14px;
+}

@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react'
 
-export function useHomepage(budget, coordinates, sort = 'price', filters = '') {
+export function useHomepage(budget, coordinates, sort = 'price', filters = '', page = 'Discover') {
   const [data, setData] = useState(null)
   const [error, setError] = useState('')
   const [isLoading, setIsLoading] = useState(true)
   const [requestVersion, setRequestVersion] = useState(0)
 
   useEffect(() => {
+    if (page === 'Restaurants') return
     const controller = new AbortController()
 
     async function loadHomepage() {
@@ -29,7 +30,7 @@ export function useHomepage(budget, coordinates, sort = 'price', filters = '') {
         const home = await response.json()
         if (!controller.signal.aborted) setData(home)
         // The homepage has a five-item limit. Keep it usable if the larger feed fails.
-        if (home.featured && !controller.signal.aborted) {
+        if (page === 'Discover' && home.featured && !controller.signal.aborted) {
           setIsLoading(false)
           const feed = await fetch('/api/menu-items?' + params, { signal: controller.signal })
             .then((response) => (response.ok ? response.json() : null))
@@ -48,7 +49,7 @@ export function useHomepage(budget, coordinates, sort = 'price', filters = '') {
 
     loadHomepage()
     return () => controller.abort()
-  }, [budget, coordinates, sort, filters, requestVersion])
+  }, [budget, coordinates, sort, filters, page, requestVersion])
 
   return {
     data,

@@ -1,3 +1,5 @@
+import { useFreshNotices } from '../hooks/useFreshNotices.js'
+import { EvidenceLine } from './Catalog.jsx'
 import { Rail } from './Browse.jsx'
 import { MealArt } from './MealArt.jsx'
 import { ArrowUpRight, Utensils, CalendarCheck, Store } from 'lucide-react'
@@ -12,12 +14,14 @@ function formatPrice(price) {
 export function RestaurantResults({
   query,
   results,
+  deals,
   error,
   retry,
   reset,
   hasSearched,
   onViewDetails,
 }) {
+  const active = useFreshNotices(deals)
   if (!hasSearched) return null
 
   return (
@@ -53,7 +57,24 @@ export function RestaurantResults({
                 </h3>
                 {restaurant.address ? <p>{restaurant.address}</p> : null}
                 <Distance miles={restaurant.distance_miles} />
+                {restaurant.matching_items[0].open_now != null && (
+                  <p>{restaurant.matching_items[0].open_now ? 'Open now' : 'Closed now'}</p>
+                )}
               </div>
+              {active
+                .filter(
+                  (deal) =>
+                    deal.restaurant_id === restaurant.id &&
+                    deal.location_id != null &&
+                    deal.location_id === restaurant.matching_items[0].location?.id,
+                )
+                .map((deal) => (
+                  <details className="branch-offer" key={deal.id}>
+                    <summary>{deal.title}</summary>
+                    <p>Ends {new Date(deal.ends_at).toLocaleString()}</p>
+                    <EvidenceLine item={deal} />
+                  </details>
+                ))}
               <strong className="result-price">
                 {restaurant.matching_items.some((i) => i.verification_status === 'listed')
                   ? 'Listed from'

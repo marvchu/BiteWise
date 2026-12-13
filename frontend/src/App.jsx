@@ -44,7 +44,7 @@ function App() {
     error: homepageError,
     isLoading: isHomepageLoading,
     retry: retryHomepage,
-  } = useHomepage(budget, location.coordinates, sort, params)
+  } = useHomepage(budget, location.coordinates, sort, params, page)
 
   const ranked = (homepageData?.best_calories_per_dollar ?? []).filter(
     (m) => !budget || m.price <= Number(budget),
@@ -146,6 +146,7 @@ function App() {
             <RestaurantResults
               query={submittedSearch?.query || ''}
               results={searchResults}
+              deals={homepageError || isHomepageLoading ? [] : (homepageData?.active_deals ?? [])}
               error={searchError}
               retry={() => search(submittedSearch.query)}
               reset={() => {
