@@ -29,6 +29,31 @@ def _table(headers: list[str], rows: list[list]) -> str:
     return "\n".join(out)
 
 
+def worklist(restaurants: list[RestaurantRecord], with_items: set[str], max_walk: int = 15) -> list[RestaurantRecord]:
+    """Places close to campus with no extracted prices, closest first (chains and grocery last)."""
+    todo = [r for r in restaurants if r.id not in with_items and (r.walk_minutes_from_campus or 99) <= max_walk
+            and r.category not in ("grocery", "convenience")]
+    return sorted(todo, key=lambda r: (r.walk_minutes_from_campus or 99, r.name))
+
+
+def next_action(r: RestaurantRecord, sources: list[SourceRecord]) -> str:
+    mine = [s for s in sources if s.restaurant_id == r.id]
+    ordering = [s for s in mine if s.source_type == SourceType.ORDERING_PAGE]
+    if ordering and any(s.automation.value in ("manual_only", "disallowed_terms", "requires_auth") for s in ordering):
+        providers = sorted({s.provider or "ordering page" for s in ordering})
+        return f"manual menu import (ordering on {', '.join(providers)}: automation not permitted)"
+    if any(s.source_type == SourceType.IMAGE_MENU for s in mine):
+        return "image menu: OCR (install tesseract) or manual import"
+    home = next((s for s in mine if s.source_type == SourceType.OFFICIAL_WEBSITE), None)
+    if not r.website_url or home is None:
+        return "no official website known: find site or manual import"
+    if home.status in (ExtractionStatus.BLOCKED, ExtractionStatus.FETCH_ERROR):
+        return f"site unreachable for bot ({(home.limitations or home.status.value)[:50]}): ask owner / manual import"
+    if any(s.status == ExtractionStatus.NO_PRICES for s in mine):
+        return "menu published without prices: confirm in store or manual import"
+    return "no menu page found on site: manual import"
+
+
 def build_report(data_dir: Path) -> str:
     restaurants = read_records(data_dir / "restaurants.json", RestaurantRecord)
     sources = read_records(data_dir / "sources.json", SourceRecord)
@@ -114,9 +139,15 @@ def build_report(data_dir: Path) -> str:
             manual[(s.source_type.value, s.status.value, reason[:60])] += 1
     lines.append(_table(["Source type", "Status", "Reason", "Count"], [[a, b, c, n] for (a, b, c), n in manual.most_common(20)]))
 
-    runs = sorted(glob.glob(str(data_dir / "runs" / "menus_*.json")))
+    lines += ["", "## Priority worklist: closest establishments still without prices", "",
+              "Sorted by walking time from Sather Gate. The next action is derived from each place's source registry.", ""]
+    lines.append(_table(["Establishment", "Neighborhood", "Walk (min)", "Next action"],
+                        [[r.name, r.neighborhood or "", r.walk_minutes_from_campus, next_action(r, sources)]
+                         for r in worklist(restaurants, with_items)[:40]]))
+
+    runs = [json.loads(Path(p).read_text(encoding="utf-8")) for p in glob.glob(str(data_dir / "runs" / "menus_*.json"))]
     if runs:
-        run = json.loads(Path(runs[-1]).read_text(encoding="utf-8"))
+        run = max(runs, key=lambda r: r["restaurants"])  # the most recent *full* run, not a partial re-run
         fails = Counter(f["category"] for f in run["failures"])
         lines += ["", "## Last full run", "",
                   f"{run['restaurants']} restaurant sites processed in {run['seconds']} s "

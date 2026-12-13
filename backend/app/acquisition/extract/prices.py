@@ -109,7 +109,7 @@ NON_ITEM_RE = re.compile(
 
 DRINK_SECTION_RE = re.compile(
     r"\b(red|white|ros[eé]|sparkling|bubbles|by the glass|by the bottle|bottles?|wines?|vino|spirits?|whiske?y|"
-    r"bourbon|tequila|mezcal|gin|vodka|rum|amaro|liqueurs?|ciders?|on tap|taps?|brews?|sake|soju|cocktails?|"
+    r"bourbon|tequila|mezcal|gin|vodka|rum|amaro|amari|arak|digestifs?|aperitifs?|aperitivo|vermouth|brandy|cognac|scotch|sherry|beers?|draft|drink menu|liqueurs?|ciders?|on tap|taps?|brews?|sake|soju|cocktails?|"
     r"mocktails?|n/?a beverages?|zero proof|espresso|tea|teas|boba|milk tea|latte|smoothies?|juices?)\b", re.I)
 RETAIL_RE = re.compile(r"\b(shop|products?|merch|merchandise|bundles?|gift|retail|whole bean|beans|loose leaf|"
                        r"bags?|tins?|subscriptions?|apparel|t-?shirts?|mugs?|grocery|pantry|wholesale|bottle shop)\b", re.I)
@@ -118,13 +118,30 @@ SIZE_ONLY_RE = re.compile(
     r"half order|full order|cup|bowl|pint|quart|\d+\s?(oz|pc|pcs|piece|pieces|in|inch))\b\.?\s*(\(.*\))?\s*$",
     re.I,
 )
-MAX_MEAL_PRICE = Decimal("60.00")  # above this a single-person meal is implausible (trays, bottles, platters)
+MAX_MEAL_PRICE = Decimal("50.00")  # above this a single-person meal is implausible (trays, bottles, platters)
+ADDON_SECTION_MAX_PRICE = Decimal("10.00")  # "choose a sauce" sections with $17 pastas are dishes, not add-ons
+
+# Page-level hints from the source URL path (e.g. /catering-menu, /drink-menu, /products/...).
+CATERING_URL_RE = re.compile(r"cater", re.I)
+DRINK_URL_RE = re.compile(r"(drink|wine|cocktail|beverage|bar[-_]?menu|spirits|beer)", re.I)
+RETAIL_URL_RE = re.compile(r"(/shop\b|/store\b|/products?/|/collections?/|supplement|merch|/gift)", re.I)
+
+
+def url_hints(url: Optional[str]) -> dict[str, bool]:
+    """Classification hints from the path of the page an item came from."""
+    from urllib.parse import urlsplit
+
+    path = urlsplit(url or "").path
+    return {"catering": bool(CATERING_URL_RE.search(path)),
+            "not_meal": bool(DRINK_URL_RE.search(path) or RETAIL_URL_RE.search(path))}
 
 
 def classify_item(name: str, section: Optional[str], price: Optional[Decimal]) -> tuple[bool, Optional[bool]]:
     """Return (is_addon, is_meal). ``is_meal`` is None when we cannot tell."""
     section = section or ""
-    is_addon = bool(ADDON_NAME_RE.search(name)) or (bool(ADDON_SECTION_RE.search(section)) and not DRINK_RE.search(section))
+    is_addon = bool(ADDON_NAME_RE.search(name)) or (
+        bool(ADDON_SECTION_RE.search(section)) and not DRINK_RE.search(section)
+        and (price is None or price < ADDON_SECTION_MAX_PRICE))
     if is_addon:
         return True, False
     if RETAIL_RE.search(section) or RETAIL_RE.search(name):

@@ -200,6 +200,10 @@ def register(db, data):
         or "\\" in spec.url
     ):
         raise ValueError("public HTTPS evidence URL required")
+    if spec.adapter == "review_only":
+        raise ValueError("Review acquisition drafts before registration")
+    if spec.adapter == "menu_watch" and spec.topic != "metadata":
+        raise ValueError("Watch sources cannot publish prices")
     if spec.adapter == "listed_v1" and (
         spec.permitted
         or spec.channel != "unknown"
