@@ -4,6 +4,17 @@ from models import Location, MenuItem, Restaurant
 
 def test_initial_database_tables_are_registered():
     assert set(Base.metadata.tables) == {
+        "catalog_branches",
+        "catalog_sources",
+        "source_evidence",
+        "menu_categories",
+        "item_variants",
+        "offers_events",
+        "price_observations",
+        "verification_records",
+        "submissions",
+        "ingestion_jobs",
+        "submission_limits",
         "restaurants",
         "locations",
         "menu_items",

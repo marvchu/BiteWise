@@ -11,3 +11,4 @@ Branch Marvin/data-infra-verification, baseline c5a33e4. Acquisition and source-
 - [ ] 13–14. Monitoring, migration and concurrency checks, test and deployment handoff.
 
 The old API reads every item including unverified seed rows and joins the closest branch regardless of price scope. Homepage deals and events are placeholders. React uses /api proxy, location in memory and a map dialog. Preserve response keys and explicit above-budget fallback, require evidence in normal operation and isolate legacy test fixtures. No inferred protein, walking routes or availability. Use a separate database, port and volume. No live collection or paid services.
+Phase 1. Revision 20261213_0004 adds eleven tables. Isolated PostgreSQL 17 upgrade and Alembic check passed, 56 regression tests passed.
