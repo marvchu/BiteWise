@@ -14,6 +14,7 @@ def test_initial_database_tables_are_registered():
         "verification_records",
         "submissions",
         "ingestion_jobs",
+        "refresh_attempts",
         "submission_limits",
         "restaurants",
         "locations",

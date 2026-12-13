@@ -47,7 +47,7 @@ function Contribution({owner}) {
       if (fields.photo.size) fields.photo = await readImage(fields.photo)
       else delete fields.photo
       const result = await request('contributions',fields)
-      setMessage('Pending review · Request ' + result.id + (result.proof ? '. Save this private key now. It is shown only once and works after staff verification. ' + result.proof : ''))
+      setMessage('Pending review · Request ' + result.id + (result.proof ? '. Give staff this verification code through your official business channel only — ' + result.challenge + '. Save this private key now. It is shown only once and works after staff verification. ' + result.proof : ''))
       form.reset()
       setKind(owner?'ownership':'menu')
     } catch (error) { setMessage(error.message) }
@@ -98,6 +98,7 @@ function Dashboard() {
   const [data,setData]=useState(null)
   const [detail,setDetail]=useState(null)
   const [message,setMessage]=useState('')
+  const [challenge,setChallenge]=useState('')
   const [reason,setReason]=useState('')
   async function run(path='report',body) {
     try {
@@ -107,13 +108,14 @@ function Dashboard() {
       else {
         setData(await request('ops/report',null,token))
         setReason('')
+        setChallenge('')
       }
       setMessage(body?'Saved. Review the updated queues.':'')
     } catch(error){setMessage(error.message)}
   }
   function actions(entity,id,items) {
     return items.map(action=><button key={action} disabled={!reason.trim()}
-      onClick={()=>run([entity,id,action].join('/'),{reason})}>{action}</button>)
+      onClick={()=>run([entity,id,action].join('/'),{reason,challenge:entity==='submission'?challenge:undefined})}>{action}</button>)
   }
   function inspect(entity,id) {
     return <button onClick={()=>run(entity+'/'+id)}>View {entity}</button>
@@ -137,9 +139,10 @@ function Dashboard() {
       <button onClick={download}>Export JSON</button>
       <dl>{Object.entries(data.metrics).map(([k,v])=><div key={k}><dt>{k.replaceAll('_',' ')}</dt><dd>{v??'Unknown'}</dd></div>)}</dl>
       <details><summary>Coverage, history and job performance</summary>
-        {['neighborhood_coverage','monthly_observations','job_states','provider_failures','source_activity','recurring_candidates'].map(key=><div key={key}><h3>{key.replaceAll('_',' ')}</h3><pre>{JSON.stringify(data[key],null,2)}</pre></div>)}
+        {['neighborhood_coverage','monthly_observations','price_trends','job_states','provider_failures','source_activity','recurring_candidates'].map(key=><div key={key}><h3>{key.replaceAll('_',' ')}</h3><pre>{JSON.stringify(data[key],null,2)}</pre></div>)}
       </details>
       <label>Decision reason required for changes<input value={reason} maxLength={255} onChange={e=>setReason(e.target.value)} /></label>
+      <label>Verification code for ownership requests<input autoComplete="off" value={challenge} onChange={e=>setChallenge(e.target.value)} /></label>
       <p>Verify ownership through an independently obtained contact before approval. Retry and resume authorize polling again.</p>
       {detail && <dialog open aria-label="Private evidence"><button onClick={()=>setDetail(null)}>Close</button>
         {detail.photo && <img alt="Submitted supporting evidence" src={'data:image/jpeg;base64,'+detail.photo}/>}

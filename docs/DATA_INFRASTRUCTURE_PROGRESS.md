@@ -8,7 +8,7 @@ Branch Marvin/data-infra-verification, baseline c5a33e4. Acquisition and source-
 - [x] 7–8. History, freshness, expiration and conflict resolution.
 - [x] 9–11. Health dashboard, moderation, community and restaurant intake.
 - [x] 12. Search and frontend integration.
-- [ ] 13–14. Monitoring, migration and concurrency checks, test and deployment handoff.
+- [x] 13–14. Monitoring, migration and concurrency checks, test and deployment handoff.
 
 The old API reads every item including unverified seed rows and joins the closest branch regardless of price scope. Homepage deals and events are placeholders. React uses /api proxy, location in memory and a map dialog. Preserve response keys and explicit above-budget fallback, require evidence in normal operation and isolate legacy test fixtures. No inferred protein, walking routes or availability. Use a separate database, port and volume. No live collection or paid services.
 Phase 1. Revision 20261213_0004 adds eleven tables. Isolated PostgreSQL 17 upgrade and Alembic check passed, 56 regression tests passed.
@@ -22,3 +22,5 @@ Phases 7–8. 81 tests pass. Latest eligible observations per source, then trust
 Phases 9–11. /ops, /contribute and /restaurant added. Approval is separate from publication. Manual review of sanitized photos, no OCR. 84 tests pass, frontend lint and build pass.
 
 Phase 12. Filters and recommended order shared by homepage, menu and restaurant routes. One result per branch. 85 tests, production build and lint passed.
+
+Phases 13–14. Revision 20261213_0005 stores attempt outcomes, timings and bytes. Metadata refresh now opens review tasks. Ownership approval requires a callback challenge. 94 tests passed with PostgreSQL and Chrome enabled. No external sources polled. See DATA_INFRASTRUCTURE_HANDOFF.md for deployment and limitations.

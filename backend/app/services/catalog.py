@@ -11,6 +11,7 @@ from schemas.locations import LocationSummary
 from schemas.menu_items import MenuItem as Meal
 from services.distance import nearest_location
 from sqlalchemy import func
+from sqlalchemy.orm import defer
 
 VISIBLE = ("source_verified", "restaurant_confirmed")
 PACIFIC = ZoneInfo("America/Los_Angeles")
@@ -68,6 +69,7 @@ def prices(db, coordinates=None, item_id=None, at=None):
             MenuItem,
         )
         .select_from(Observation)
+        .options(defer(Evidence.support))
         .join(latest, latest.c.oid == Observation.id)
         .join(Evidence, Evidence.id == Observation.evidence_id)
         .join(Source, Source.id == Evidence.source_id)
@@ -94,7 +96,7 @@ def prices(db, coordinates=None, item_id=None, at=None):
             key=lambda row: (TRUST[row[2].reliability], row[1].observed, row[1].id),
             reverse=True,
         )
-        o, e, s, v, b, l, r, i = choices[0]
+        o, e, s, v, b, location, r, i = choices[0]
         if o.status not in VISIBLE:
             continue
         conflict = any(
@@ -108,7 +110,7 @@ def prices(db, coordinates=None, item_id=None, at=None):
             for x in choices[1:]
         ):
             continue
-        _, distance = nearest_location([l], coordinates)
+        _, distance = nearest_location([location], coordinates)
         yield Meal(
             id=i.id,
             restaurant_id=r.id,
@@ -119,7 +121,7 @@ def prices(db, coordinates=None, item_id=None, at=None):
             price_max=(o.maximum + o.required_cents) / 100 if o.maximum else None,
             calories=o.calories,
             calories_max=o.calories_max,
-            location=LocationSummary.model_validate(l, from_attributes=True),
+            location=LocationSummary.model_validate(location, from_attributes=True),
             distance_miles=distance,
             channel=v.channel,
             kind=v.kind,
@@ -139,9 +141,11 @@ def notices(db, at=None, today=False):
     at = at or now()
     deals, events = [], []
     seen = set()
+    published = set()
     rows = (
         db.query(Notice, Evidence, Source, Branch, Location, Restaurant)
         .select_from(Notice)
+        .options(defer(Evidence.support))
         .join(Evidence)
         .join(Source, Source.id == Evidence.source_id)
         .outerjoin(Branch, Branch.id == Source.branch_id)
@@ -155,12 +159,27 @@ def notices(db, at=None, today=False):
         )
         .order_by(Evidence.observed.desc(), Evidence.id.desc())
     )
-    for n, e, s, b, l, r in rows:
+    for n, e, s, b, location, r in rows:
         if n.identity in seen:
             continue
         seen.add(n.identity)
         if n.status not in VISIBLE or n.ends <= at or (b and b.closed):
             continue
+        key = (
+            s.branch_id,
+            n.title.casefold(),
+            n.kind,
+            n.starts,
+            n.ends,
+            n.host,
+            n.venue,
+            n.cents,
+            n.restrictions,
+            s.channel,
+        )
+        if key in published:
+            continue
+        published.add(key)
         common = dict(
             id=n.id,
             title=n.title,
@@ -183,8 +202,8 @@ def notices(db, at=None, today=False):
                     common,
                     restaurant_id=r.id,
                     restaurant_name=r.name,
-                    location_id=l.id,
-                    address=l.address,
+                    location_id=location.id,
+                    address=location.address,
                     deal_type=n.kind,
                     description=n.restrictions,
                     price_cents=n.cents,
@@ -199,6 +218,7 @@ def history(db, item_id):
     rows = (
         db.query(Observation, Evidence, Source, Variant)
         .select_from(Observation)
+        .options(defer(Evidence.support))
         .join(Evidence)
         .join(Source, Source.id == Evidence.source_id)
         .join(Variant, Variant.id == Observation.variant_id)

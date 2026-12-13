@@ -2,13 +2,14 @@
 
 import json
 import logging
+import os
 import subprocess
 import sys
 import time
 from pathlib import Path
 
 from ingestion.catalog import DAY, flag, ingest, lock, now, save
-from models.catalog import Evidence, Job, Notice, Observation, Source
+from models.catalog import Attempt, Evidence, Job, Notice, Observation, Source
 from sqlalchemy import func
 
 LOG = logging.getLogger("bitewise.refresh")
@@ -52,10 +53,31 @@ def fail(s, j, at, error, stop=False):
         j.ready = at + max(s.throttle, 300 * 2 ** (j.attempts - 1))
 
 
+def end_attempt(db, j, at):
+    row = (
+        db.query(Attempt)
+        .filter_by(job_id=j.id, number=j.attempts, outcome="running")
+        .first()
+    )
+    if row:
+        row.finished = at
+        row.outcome = j.state
+        row.error = j.error
+        row.duration_ms = j.duration_ms
+        row.extraction_ms = j.extraction_ms
+        row.bytes_read = j.bytes_read
+
+
+def cancel(db, j, at):
+    close(j, "cancelled", at)
+    end_attempt(db, j, at)
+
+
 def claim(db, at):
     lock(db)
     for j in db.query(Job).filter(Job.state == "running", Job.lease <= at).limit(100):
         fail(db.get(Source, j.source_id), j, at, "lease expired")
+        end_attempt(db, j, at)
     db.flush()
     for s in (
         db.query(Source)
@@ -83,7 +105,8 @@ def claim(db, at):
         j.lease = at + 120
         j.started = s.attempted = at
         j.attempts += 1
-        db.flush()
+        j.error = j.duration_ms = j.bytes_read = j.extraction_ms = None
+        save(db, Attempt(job_id=j.id, number=j.attempts, started=at, outcome="running"))
         return (
             j.id,
             j.attempts,
@@ -102,6 +125,21 @@ def request(spec):
         capture_output=True,
         text=True,
         timeout=35,
+        env={
+            k: v
+            for k, v in os.environ.items()
+            if k.upper()
+            in {
+                "SYSTEMROOT",
+                "WINDIR",
+                "PATH",
+                "TEMP",
+                "TMP",
+                "BITEWISE_REFRESH_HOSTS",
+                "SSL_CERT_FILE",
+                "SSL_CERT_DIR",
+            }
+        },
         check=True,
     )
     return json.loads(result.stdout)
@@ -115,11 +153,20 @@ def finish(db, token, result, at, duration):
         return
     s = db.get(Source, j.source_id, populate_existing=True)
     if not s.enabled or not s.permitted:
-        close(j, "cancelled", at)
+        cancel(db, j, at)
         return
+    try:
+        apply_result(db, s, j, result, at, duration)
+    finally:
+        end_attempt(db, j, at)
+
+
+def apply_result(db, s, j, result, at, duration):
     j.duration_ms = duration
     j.extraction_ms = result.get("extraction_ms")
     j.bytes_read = result.get("size")
+    if result.get("size") is not None:
+        s.fetched = at
     if "error" in result:
         fail(s, j, at, result["error"], result.get("stop", False))
         return
@@ -130,7 +177,7 @@ def finish(db, token, result, at, duration):
                 s.version += 1
                 db.flush()
                 e = ingest(db, s.id, result["payload"], s.adapter)
-                if not (
+                if s.topic != "metadata" and not (
                     db.query(Observation).filter_by(evidence_id=e.id).count()
                     or db.query(Notice).filter_by(evidence_id=e.id).count()
                 ):
@@ -177,6 +224,7 @@ def run_one(factory, fetch=request):
     duration = int(1000 * (time.monotonic() - start))
     with factory.begin() as db:
         finish(db, token, result, now(), duration)
+        db.flush()
         job = db.get(Job, token[0])
         LOG.info(
             "job=%d source=%d attempt=%d state=%s ms=%d",

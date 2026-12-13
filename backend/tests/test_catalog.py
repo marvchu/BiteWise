@@ -1,7 +1,14 @@
 import pytest
+from app.main import app
 from db.base import Base
+from db.session import get_db
+from fastapi.testclient import TestClient
 from ingestion.catalog import ingest, money, now, register
-from models.catalog import Evidence, Notice, Observation, Review, Variant
+from ingestion.fetch import fetch
+from ingestion.jobs import claim, enqueue, finish
+from models.catalog import Evidence, Job, Notice, Observation, Review, Variant
+from services.catalog import history, notices, prices
+from services.menu_items import list_menu_items
 from sqlalchemy import create_engine
 from sqlalchemy.orm import Session
 from sqlalchemy.pool import StaticPool
@@ -123,11 +130,6 @@ def test_notices(catalog):
     assert catalog.query(Notice).count() == catalog.query(Review).count() == 1
 
 
-from ingestion.fetch import fetch
-from ingestion.jobs import claim, enqueue, finish
-from models.catalog import Job
-
-
 def test_jobs(catalog):
     db = catalog
     t = now()
@@ -162,10 +164,6 @@ def test_jobs(catalog):
 def test_fetch_requires_permission(monkeypatch):
     monkeypatch.delenv("BITEWISE_REFRESH_HOSTS", raising=False)
     assert fetch(dict(url="https://example.org"))["stop"]
-
-
-from services.catalog import history, notices, prices
-from services.menu_items import list_menu_items
 
 
 def test_publication(catalog):
@@ -220,11 +218,6 @@ def test_untrusted_and_legacy_hidden(catalog):
     assert not list_menu_items(db)
 
 
-from app.main import app
-from db.session import get_db
-from fastapi.testclient import TestClient
-
-
 @pytest.fixture
 def api(catalog, monkeypatch):
     monkeypatch.setenv("BITEWISE_ADMIN_TOKEN", "a" * 40)
@@ -266,8 +259,16 @@ def test_owner(catalog, api):
     update = dict(data, kind="menu", ownership_id=result["id"], proof=result["proof"])
     assert api.post("/contributions", json=update).status_code == 403
     api.headers["Authorization"] = "Bearer " + "a" * 40
+    assert (
+        api.post("/ops/submission/1/approve", json={"reason": "no code"}).status_code
+        == 403
+    )
     assert api.post(
-        "/ops/submission/1/approve", json={"reason": "independent callback verified"}
+        "/ops/submission/1/approve",
+        json={
+            "reason": "independent callback verified",
+            "challenge": result["challenge"],
+        },
     ).is_success
     assert api.post("/contributions", json=dict(update, proof="bad")).status_code == 403
     assert api.post("/contributions", json=update).status_code == 201
@@ -315,3 +316,153 @@ def test_filter_search(catalog, api):
     ):
         assert not api.get("/menu-items?" + q).json()
     assert api.get("/free-food").json() == []
+
+
+def test_cancel_ignores_late_response(catalog, api):
+    from models.catalog import Attempt
+
+    db = catalog
+    register(db, spec(permitted=True))
+    t = now()
+    token = claim(db, t)
+    db.commit()
+    api.headers["Authorization"] = "Bearer " + "a" * 40
+    assert api.post(
+        "/ops/job/1/cancel", json={"reason": "source permissions changed"}
+    ).is_success
+    finish(db, token, dict(payload=snapshot()), t + 10, 50)
+    assert db.query(Attempt).one().outcome == "cancelled"
+    assert not db.query(Evidence).count()
+
+
+def test_partial_failure_and_staleness(catalog):
+    db = catalog
+    s = register(db, spec())
+    p = snapshot()
+    ingest(db, s.id, p)
+    broken = snapshot(price="5105552323")
+    broken["menu_items"].append(dict(p["menu_items"][0], name="Noodles"))
+    ingest(db, s.id, broken)
+    assert len(list(prices(db))) == 2
+    assert db.query(Review).count() == 1
+    with pytest.raises(ValueError):
+        ingest(db, s.id, dict(p, evidence=""))
+    assert not list(prices(db, at=now() + 15 * 86400))
+
+
+def test_metadata_and_closed_branches(catalog, api):
+    db = catalog
+    s = register(db, spec())
+    ingest(db, s.id, snapshot())
+    meta = register(db, spec(topic="metadata", external_id="hours"))
+    ingest(
+        db,
+        meta.id,
+        dict(snapshot(), metadata=[dict(open_until=now() + 600, cuisine="Thai")]),
+    )
+    db.commit()
+    assert not api.get("/menu-items?open_now=true").json()
+    api.headers["Authorization"] = "Bearer " + "a" * 40
+    for i in [1, 2]:
+        assert api.post(
+            f"/ops/review/{i}/approve", json={"reason": "checked"}
+        ).is_success
+    assert api.get("/menu-items?open_now=true&cuisine=Thai").json()
+    assert api.post(
+        "/ops/branch/1/close", json={"reason": "confirmed closure"}
+    ).is_success
+    assert not api.get("/menu-items").json()
+
+
+def test_channel_history_and_conflicting_prices(catalog):
+    db = catalog
+    a = register(db, spec())
+    b = register(db, spec(channel="delivery", external_id="delivery"))
+    c = register(db, spec(external_id="other"))
+    t = now() - 120
+    ingest(db, a.id, dict(snapshot(), observed=t))
+    ingest(db, b.id, dict(snapshot(channel="delivery", price="12"), observed=t))
+    assert len(history(db, 1)[0]["points"]) == 1
+    ingest(db, c.id, dict(snapshot(price="5"), observed=t))
+    assert not list_menu_items(db)
+    ingest(db, a.id, dict(snapshot(price="9.50"), observed=t + 10))
+    assert history(db, 1)[0]["points"][-1]["change_cents"] == 55
+
+
+def test_sanitized_photo_and_private_publication(catalog, api):
+    import base64
+    from io import BytesIO
+
+    from PIL import Image
+
+    photo = BytesIO()
+    Image.new("RGB", (12, 12)).save(photo, format="JPEG", comment=b"PRIVATE")
+    data = dict(
+        role="community",
+        kind="menu",
+        suggestion="Test",
+        description="Menu attached",
+        observed=now(),
+        photo=base64.b64encode(photo.getvalue()).decode(),
+    )
+    assert api.post("/contributions", json=data).status_code == 201
+    assert api.get("/ops/submission/1").status_code == 403
+    api.headers["Authorization"] = "Bearer " + "a" * 40
+    assert b"PRIVATE" not in base64.b64decode(
+        api.get("/ops/submission/1").json()["photo"]
+    )
+    change = dict(
+        registration=spec(
+            kind="student_photo", submission_id=1, reliability="reviewed", url=""
+        ),
+        snapshot=dict(snapshot(), observed=data["observed"]),
+        reason="independent menu check",
+    )
+    assert api.post("/ops/publish", json=change).status_code == 422
+    catalog.rollback()
+    assert api.post(
+        "/ops/submission/1/approve", json={"reason": "verified photo"}
+    ).is_success
+    assert api.post("/ops/publish", json=change).is_success
+    assert api.get("/menu-items").json()[0]["source_url"] is None
+    assert api.post("/ops/submission/1/revoke", json={"reason": "withdrawn"}).is_success
+    assert not api.get("/menu-items").json()
+
+
+def test_conditional_fetch(monkeypatch):
+    import hashlib
+    from unittest.mock import MagicMock
+
+    import ingestion.fetch as transport
+
+    monkeypatch.setenv("BITEWISE_REFRESH_HOSTS", "example.org")
+    monkeypatch.setattr(
+        transport.socket,
+        "getaddrinfo",
+        lambda *_args, **_kwargs: [(0, 0, 0, "", ("8.8.8.8", 443))],
+    )
+    monkeypatch.setattr(transport.socket, "create_connection", MagicMock())
+    monkeypatch.setattr(transport.ssl, "create_default_context", MagicMock())
+    connection = MagicMock()
+    monkeypatch.setattr(
+        transport.http.client, "HTTPSConnection", lambda *_args, **_kwargs: connection
+    )
+    response = connection.getresponse.return_value
+    response.status = 304
+    job = dict(
+        url="https://example.org",
+        adapter="json",
+        etag="tag",
+        modified="date",
+        digest=hashlib.sha256(b"broken").hexdigest(),
+    )
+    assert fetch(job)["unchanged"]
+    headers = connection.request.call_args.kwargs["headers"]
+    assert headers["If-None-Match"] == "tag" and headers["If-Modified-Since"] == "date"
+    response.status = 200
+    response.read.return_value = b"broken"
+    response.getheader.side_effect = lambda key, default=None: default
+    assert fetch(job)["unchanged"]
+    assert fetch(dict(job, digest="changed"))["error"] == "extraction failed"
+    response.status = 403
+    assert fetch(job)["stop"]

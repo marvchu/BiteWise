@@ -17,7 +17,7 @@ from ingestion.catalog import (
     register,
     save,
 )
-from ingestion.jobs import close, enqueue
+from ingestion.jobs import cancel, enqueue
 from models.catalog import (
     Branch,
     Evidence,
@@ -96,6 +96,7 @@ def submission(identifier: int, response: Response, db: Session = Depends(get_db
 class Decision(Contract):
     reason: Name
     until: int | None = None
+    challenge: str | None = Field(None, max_length=32)
 
 
 def audit(db, d, action, identifier, sub=None, source=None):
@@ -127,6 +128,12 @@ def decide(
     if entity == "source" and action in ("enable", "disable", "resume", "refresh"):
         s = require(db, Source, identifier)
         source_id = s.id
+        if (
+            action == "enable"
+            and s.submission_id
+            and require(db, Submission, s.submission_id).status != "approved"
+        ):
+            raise HTTPException(409, "Submission no longer approved")
         if action == "refresh":
             if not s.permitted or not s.enabled:
                 raise HTTPException(409, "Permission required")
@@ -140,7 +147,8 @@ def decide(
             if (
                 action == "enable"
                 and db.query(Review)
-                .filter_by(source_id=s.id, reason="duplicate branch", status="pending")
+                .filter_by(source_id=s.id, reason="duplicate branch")
+                .filter(Review.status != "approved")
                 .first()
             ):
                 raise HTTPException(409, "Review duplicate first")
@@ -149,13 +157,13 @@ def decide(
                 s.permitted = False
                 j = db.query(Job).filter_by(active=s.id).first()
                 if j:
-                    close(j, "cancelled", now())
+                    cancel(db, j, now())
     elif entity == "job" and action in ("cancel", "retry"):
         j = require(db, Job, identifier)
         s = require(db, Source, j.source_id)
         source_id = s.id
         if action == "cancel" and j.active:
-            close(j, "cancelled", now())
+            cancel(db, j, now())
             s.due = now() + s.interval
         elif (
             action == "retry"
@@ -187,6 +195,14 @@ def decide(
             and require(db, Submission, sub.ownership_id).status != "approved"
         ):
             raise HTTPException(409, "Ownership revoked")
+        if action == "approve" and sub.kind == "ownership":
+            if sub.created < now() - 14 * DAY or not secrets.compare_digest(
+                sub.proof_hash[:16].encode(), (d.challenge or "").encode()
+            ):
+                raise HTTPException(
+                    403,
+                    "Obtain the current challenge from an independent restaurant contact",
+                )
         sub.status = {"approve": "approved", "reject": "rejected", "revoke": "revoked"}[
             action
         ]
@@ -210,7 +226,32 @@ def decide(
                 .filter_by(evidence_id=r.evidence_id, variant_id=r.details["variant"])
                 .one()
             )
-            obj.status = "source_verified" if action == "approve" else "rejected"
+            if obj.status not in ("pending", "community_reported"):
+                raise HTTPException(409, "Review the conflicting evidence separately")
+            obj.status = (
+                ("unavailable" if r.details.get("removed") else "source_verified")
+                if action == "approve"
+                else "rejected"
+            )
+            if obj.status == "source_verified" and r.reason == "price review":
+                s = require(db, Source, r.source_id)
+                s.verified_price = max(
+                    s.verified_price or 0, require(db, Evidence, r.evidence_id).observed
+                )
+        elif r.reason in ("branch availability", "branch metadata"):
+            if action == "approve":
+                b = require(db, Branch, r.details["branch"])
+                if r.reason == "branch availability":
+                    until = r.details.get("open_until")
+                    if until and not now() < until <= now() + DAY:
+                        raise HTTPException(409, "Stale hours")
+                    if r.details.get("closed") is not None:
+                        b.closed = r.details["closed"]
+                    b.open_until = until
+                    b.hours_evidence = f"Evidence {r.evidence_id}"
+                else:
+                    b.cuisine = r.details["cuisine"] or b.cuisine
+                    b.neighborhood = r.details["neighborhood"] or b.neighborhood
         elif r.reason == "duplicate branch":
             require(db, Source, r.source_id).enabled = action == "approve"
         elif action == "approve" and r.reason not in (

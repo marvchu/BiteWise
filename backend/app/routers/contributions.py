@@ -4,11 +4,12 @@ import base64
 import hashlib
 import hmac
 import io
+import os
 import secrets
 from typing import Literal
 
 from db.session import get_db
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from ingestion.catalog import (
     DAY,
     Contract,
@@ -28,7 +29,7 @@ from sqlalchemy.orm import Session
 from starlette.concurrency import run_in_threadpool
 
 router = APIRouter(tags=["contributions"])
-SALT = secrets.token_bytes(32)
+SALT = os.getenv("BITEWISE_QUOTA_SALT", "").encode() or secrets.token_bytes(32)
 
 
 class Contribution(Contract):
@@ -139,6 +140,7 @@ def create(db, body):
         exclude={"proof", "photo", "ownership_id", "restaurant_id", "role", "kind"},
     )
     digest = fingerprint(
+        c.restrictions,
         c.kind,
         c.role,
         c.restaurant_id,
@@ -169,6 +171,7 @@ def create(db, body):
     result = {"id": row.id, "status": "pending"}
     if secret:
         result["proof"] = secret
+        result["challenge"] = fingerprint(secret)[:16]
     db.commit()
     return result
 
@@ -182,7 +185,10 @@ def listings(db: Session = Depends(get_db)):
 
 
 @router.post("/contributions", status_code=201)
-async def contribute(request: Request, db: Session = Depends(get_db)):
+async def contribute(
+    request: Request, response: Response, db: Session = Depends(get_db)
+):
+    response.headers["Cache-Control"] = "no-store"
     await run_in_threadpool(
         limit, db, request.client.host if request.client else "unknown"
     )

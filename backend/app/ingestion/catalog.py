@@ -32,6 +32,7 @@ from pydantic import (
 )
 from services.distance import distance_miles
 from sqlalchemy import text
+from sqlalchemy.orm import defer
 
 DAY = 86400
 INTERVAL = {
@@ -110,7 +111,7 @@ class Registration(Contract):
     place: Place | None = None
     provider: Name
     external_id: Name
-    url: str = Field(max_length=2048)
+    url: str = Field("", max_length=2048)
     kind: Literal[
         "official_menu",
         "official_ordering",
@@ -136,13 +137,13 @@ def resolve_branch(db, p):
     phone = re.sub(r"\D", "", p.phone or "") or None
     domain = norm(p.domain) if p.domain else None
     candidates = []
-    for b, l, r in (
+    for b, location, r in (
         db.query(Branch, Location, Restaurant)
         .join(Location, Location.id == Branch.location_id)
         .join(Restaurant, Restaurant.id == Location.restaurant_id)
     ):
         miles = distance_miles(
-            p.latitude, p.longitude, float(l.latitude), float(l.longitude)
+            p.latitude, p.longitude, float(location.latitude), float(location.longitude)
         )
         if b.identity == identity:
             if miles > 0.1 or (p.restaurant_id and p.restaurant_id != r.id):
@@ -150,7 +151,7 @@ def resolve_branch(db, p):
             return b, []
         if (
             miles < 0.08
-            or norm(l.address) == norm(p.address)
+            or norm(location.address) == norm(p.address)
             or (phone and phone == b.phone)
             or (domain and domain == b.domain)
         ) and (
@@ -166,7 +167,7 @@ def resolve_branch(db, p):
     )
     if not r or norm(r.name) != norm(p.name):
         raise ValueError("restaurant mismatch")
-    l = save(
+    location = save(
         db,
         Location(
             restaurant_id=r.id,
@@ -179,7 +180,7 @@ def resolve_branch(db, p):
         db,
         Branch(
             identity=identity,
-            location_id=l.id,
+            location_id=location.id,
             phone=phone,
             domain=domain,
             neighborhood=p.neighborhood,
@@ -191,7 +192,7 @@ def resolve_branch(db, p):
 def register(db, data):
     spec = Registration.model_validate(data)
     url = urlsplit(spec.url)
-    if (
+    if (spec.url or not spec.submission_id) and (
         url.scheme != "https"
         or not url.hostname
         or url.username is not None
@@ -213,6 +214,7 @@ def register(db, data):
         and not spec.submission_id
     ):
         raise ValueError("approved submission required")
+    lock(db)
     if spec.submission_id:
         sub = db.get(Submission, spec.submission_id)
         if (
@@ -220,15 +222,19 @@ def register(db, data):
             or sub.status != "approved"
             or sub.kind == "ownership"
             or spec.permitted
+            or spec.reliability == "official"
+            or (spec.kind == "restaurant_submission" and sub.role != "restaurant")
+            or (spec.kind == "student_photo" and not sub.photo)
         ):
             raise ValueError("invalid submission")
         if sub.restaurant_id and (
             not spec.place or sub.restaurant_id != spec.place.restaurant_id
         ):
             raise ValueError("submission restaurant mismatch")
-    lock(db)
     branch, candidates = resolve_branch(db, spec.place) if spec.place else (None, [])
     values = spec.model_dump(exclude={"place", "interval", "permitted", "throttle"})
+    if not spec.url:
+        values["url"] = f"urn:bitewise:submission:{spec.submission_id}"
     values["branch_id"] = branch.id if branch else None
     source = (
         db.query(Source)
@@ -275,6 +281,13 @@ class Fact(Contract):
     removed: bool = False
 
 
+class Metadata(Contract):
+    cuisine: Name | None = Field(None, max_length=100)
+    neighborhood: Name | None = Field(None, max_length=100)
+    closed: bool | None = Field(None, strict=True)
+    open_until: StrictInt | None = None
+
+
 class Offer(Contract):
     title: Name
     kind: Literal[
@@ -311,7 +324,7 @@ def status(source):
     )
 
 
-def record_price(db, s, e, row, b, l):
+def record_price(db, s, e, row, b, location):
     f = Fact.model_validate(row)
     if not b or s.topic != "menu" or f.channel != s.channel or f.channel == "unknown":
         raise ValueError("price scope mismatch")
@@ -341,13 +354,15 @@ def record_price(db, s, e, row, b, l):
     key = fingerprint(b.id, norm(f.name), norm(f.portion), s.channel)
     v = db.query(Variant).filter_by(identity=key).first()
     if not v:
+        if f.removed:
+            raise ValueError("unknown withdrawal")
         cat = db.query(Category).filter_by(name=norm(f.category)).first() or save(
             db, Category(name=norm(f.category))
         )
         item = save(
             db,
             MenuItem(
-                restaurant_id=l.restaurant_id,
+                restaurant_id=location.restaurant_id,
                 name=f.name,
                 category=f.category,
                 price=Decimal(base + required) / 100,
@@ -385,23 +400,40 @@ def record_price(db, s, e, row, b, l):
         db.query(Observation).filter_by(variant_id=v.id, evidence_id=e.id).first()
     )
     if existing:
-        if (existing.cents, existing.required_cents, existing.maximum) != (
+        if (
+            existing.cents,
+            existing.required_cents,
+            existing.maximum,
+            existing.calories,
+            existing.calories_max,
+            existing.restrictions,
+            existing.expires,
+            existing.status == "unavailable",
+        ) != (
             base,
             required,
             high,
+            f.calories,
+            f.calories_max,
+            f.restrictions,
+            expiry,
+            f.removed,
         ):
             existing.status = "conflicting"
             raise ValueError("conflicting duplicate")
         return
-    state = "unavailable" if f.removed else status(s)
+    state = "unavailable" if f.removed and status(s) == "source_verified" else status(s)
     previous = (
         db.query(Observation, Evidence)
+        .options(defer(Evidence.support))
         .join(Evidence)
         .filter(Observation.variant_id == v.id)
         .order_by(Evidence.observed.desc(), Evidence.id.desc())
     )
     seen = set()
     for old, ev in previous:
+        if old.status not in ("source_verified", "unavailable"):
+            continue
         if ev.source_id in seen:
             continue
         seen.add(ev.source_id)
@@ -437,13 +469,19 @@ def record_price(db, s, e, row, b, l):
     if state == "source_verified":
         s.verified_price = max(s.verified_price or 0, e.observed)
     if state in ("pending", "community_reported"):
-        flag(db, "price review", s, e, variant=v.id)
+        flag(db, "price review", s, e, variant=v.id, removed=f.removed)
 
 
 def record_offer(db, s, e, row):
     f = Offer.model_validate(row)
     if (f.kind == "event") != (s.topic == "event") or s.topic in ("menu", "metadata"):
         raise ValueError("wrong source topic")
+    if (
+        f.starts <= 0
+        or (s.topic == "happy_hour" and f.kind != "happy_hour")
+        or (f.kind == "happy_hour" and f.ends - f.starts > DAY)
+    ):
+        raise ValueError("invalid offer scope or times")
     if f.kind == "event" and (not f.venue or not f.host or f.price is not None):
         raise ValueError("free event needs venue and host, no price")
     if (
@@ -457,20 +495,24 @@ def record_offer(db, s, e, row):
     ):
         raise ValueError("missing promotion price or currency")
     identity = fingerprint(s.id, norm(f.title), f.kind, f.starts)
-    if db.query(Notice).filter_by(identity=identity, evidence_id=e.id).first():
+    prior = db.query(Notice).filter_by(identity=identity, evidence_id=e.id).first()
+    if prior:
+        prior.status = "conflicting"
         raise ValueError("duplicate offer")
     notice = save(
         db,
         Notice(
             identity=identity,
             evidence_id=e.id,
-            status="unavailable" if f.removed else status(s),
+            status="unavailable"
+            if f.removed and status(s) == "source_verified"
+            else status(s),
             cents=money(f.price) if f.price is not None else None,
             **f.model_dump(exclude={"removed", "price", "currency"}),
         ),
     )
     if notice.status in ("pending", "community_reported"):
-        flag(db, "offer review", s, e, notice=notice.id)
+        flag(db, "offer review", s, e, notice=notice.id, removed=f.removed)
 
 
 def ingest(db, source_id, payload, method="structured"):
@@ -479,10 +521,19 @@ def ingest(db, source_id, payload, method="structured"):
     s = db.get(Source, source_id, populate_existing=True)
     if not s or not s.enabled:
         raise ValueError("disabled or missing source")
+    if not isinstance(payload, dict):
+        raise ValueError("snapshot must be an object")
     observed = payload.get("observed")
-    rows = payload.get("menu_items" if s.topic == "menu" else "offers")
+    if s.submission_id:
+        sub = db.get(Submission, s.submission_id)
+        if sub.status != "approved" or observed != sub.details["observed"]:
+            raise ValueError("submission observation mismatch")
+    rows = payload.get(
+        {"menu": "menu_items", "metadata": "metadata"}.get(s.topic, "offers")
+    )
     if (
-        type(observed) != int
+        not isinstance(observed, int)
+        or isinstance(observed, bool)
         or not 0 < observed <= now()
         or not isinstance(rows, list)
         or not 0 < len(rows) <= 1000
@@ -495,11 +546,11 @@ def ingest(db, source_id, payload, method="structured"):
     ):
         raise ValueError("missing evidence or oversized extraction")
     b = db.get(Branch, s.branch_id) if s.branch_id else None
-    l = db.get(Location, b.location_id) if b else None
+    location = db.get(Location, b.location_id) if b else None
     if b and (
         norm(payload.get("restaurant", ""))
-        != norm(db.get(Restaurant, l.restaurant_id).name)
-        or norm(payload.get("address", "")) != norm(l.address)
+        != norm(db.get(Restaurant, location.restaurant_id).name)
+        or norm(payload.get("address", "")) != norm(location.address)
     ):
         raise ValueError("wrong restaurant or location")
     digest = fingerprint(payload)
@@ -510,6 +561,8 @@ def ingest(db, source_id, payload, method="structured"):
     )
     if existing:
         return existing
+    if method in ("structured", "operator_review"):
+        s.version += 1
     e = save(
         db,
         Evidence(
@@ -521,10 +574,47 @@ def ingest(db, source_id, payload, method="structured"):
             version=s.version,
         ),
     )
+    if s.topic == "metadata":
+        if len(rows) != 1:
+            raise ValueError("one branch per metadata snapshot")
+        data = Metadata.model_validate(rows[0])
+        if e.observed < now() - 31 * DAY:
+            raise ValueError("stale metadata")
+        if (
+            not data.model_dump(exclude_none=True)
+            or (data.closed and data.open_until is not None)
+            or (
+                data.open_until is not None
+                and not now() < data.open_until <= now() + DAY
+            )
+        ):
+            raise ValueError("invalid metadata")
+        if data.closed is not None or data.open_until is not None:
+            flag(
+                db,
+                "branch availability",
+                s,
+                e,
+                branch=b.id,
+                closed=data.closed,
+                open_until=data.open_until,
+            )
+        if data.cuisine or data.neighborhood:
+            flag(
+                db,
+                "branch metadata",
+                s,
+                e,
+                branch=b.id,
+                cuisine=data.cuisine,
+                neighborhood=data.neighborhood,
+            )
+        s.extracted = now()
+        return e
     for i, row in enumerate(rows):
         try:
             if s.topic == "menu":
-                record_price(db, s, e, row, b, l)
+                record_price(db, s, e, row, b, location)
             else:
                 record_offer(db, s, e, row)
         except ValidationError as exc:

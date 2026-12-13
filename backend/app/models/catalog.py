@@ -1,20 +1,20 @@
 """Immutable observations and operational records. All time columns are UTC Unix seconds."""
 
+from db.base import Base
 from sqlalchemy import (
-    Column,
-    Integer,
+    JSON,
     BigInteger,
+    Boolean,
+    CheckConstraint,
+    Column,
+    ForeignKey,
+    Index,
+    Integer,
+    LargeBinary,
     String,
     Text,
-    JSON,
-    Boolean,
-    ForeignKey,
     UniqueConstraint,
-    CheckConstraint,
-    LargeBinary,
-    Index,
 )
-from db.base import Base
 
 
 def key():
@@ -229,3 +229,21 @@ class Quota(Base):
     id = Column(String(64), primary_key=True)
     expires = stamp(True)
     count = Column(Integer, nullable=False)
+
+
+class Attempt(Base):
+    __tablename__ = "refresh_attempts"
+    id = key()
+    job_id = ref("ingestion_jobs")
+    number = Column(Integer, nullable=False)
+    started = stamp(True)
+    finished = stamp()
+    outcome = label()
+    error = Column(String(255))
+    duration_ms = Column(Integer)
+    extraction_ms = Column(Integer)
+    bytes_read = Column(Integer)
+    __table_args__ = (
+        UniqueConstraint("job_id", "number"),
+        CheckConstraint("number between 1 and 3"),
+    )

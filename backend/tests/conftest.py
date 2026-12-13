@@ -7,16 +7,14 @@ from sqlalchemy import create_engine, delete
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
-
 APP_DIR = Path(__file__).resolve().parents[1] / "app"
 sys.path.insert(0, str(APP_DIR))
 
+from app.main import app as package_app  # noqa: E402
 from db.base import Base  # noqa: E402
 from db.session import get_db  # noqa: E402
-from app.main import app as package_app  # noqa: E402
 from main import app as top_level_app  # noqa: E402
 from models import Location, MenuItem, Restaurant  # noqa: E402
-
 
 engine = create_engine(
     "sqlite://",
@@ -60,12 +58,54 @@ def seed_test_data(db):
     )
 
     menu_items = [
-        MenuItem(id=1, restaurant_id=1, name="Chicken Burrito Bowl", price=Decimal("9.50"), category="bowl", calories=650),
-        MenuItem(id=2, restaurant_id=1, name="Veggie Burrito", price=Decimal("8.00"), category="burrito", calories=550),
-        MenuItem(id=3, restaurant_id=2, name="Double Cheeseburger", price=Decimal("6.50"), category="burger", calories=780),
-        MenuItem(id=4, restaurant_id=2, name="Grilled Chicken Sandwich", price=Decimal("7.25"), category="sandwich", calories=520),
-        MenuItem(id=5, restaurant_id=3, name="Bibimbap", price=Decimal("11.00"), category="rice", calories=600),
-        MenuItem(id=6, restaurant_id=3, name="Ramen", price=Decimal("10.50"), category="noodles", calories=None),
+        MenuItem(
+            id=1,
+            restaurant_id=1,
+            name="Chicken Burrito Bowl",
+            price=Decimal("9.50"),
+            category="bowl",
+            calories=650,
+        ),
+        MenuItem(
+            id=2,
+            restaurant_id=1,
+            name="Veggie Burrito",
+            price=Decimal("8.00"),
+            category="burrito",
+            calories=550,
+        ),
+        MenuItem(
+            id=3,
+            restaurant_id=2,
+            name="Double Cheeseburger",
+            price=Decimal("6.50"),
+            category="burger",
+            calories=780,
+        ),
+        MenuItem(
+            id=4,
+            restaurant_id=2,
+            name="Grilled Chicken Sandwich",
+            price=Decimal("7.25"),
+            category="sandwich",
+            calories=520,
+        ),
+        MenuItem(
+            id=5,
+            restaurant_id=3,
+            name="Bibimbap",
+            price=Decimal("11.00"),
+            category="rice",
+            calories=600,
+        ),
+        MenuItem(
+            id=6,
+            restaurant_id=3,
+            name="Ramen",
+            price=Decimal("10.50"),
+            category="noodles",
+            calories=None,
+        ),
     ]
 
     db.add_all(restaurants)

@@ -1,8 +1,9 @@
 from collections import Counter, defaultdict
 
-from ingestion.catalog import TRUST, now
+from ingestion.catalog import DAY, TRUST, now
 from models import Location, MenuItem, Restaurant
 from models.catalog import (
+    Attempt,
     Branch,
     Evidence,
     Job,
@@ -11,9 +12,11 @@ from models.catalog import (
     Review,
     Source,
     Submission,
+    Variant,
 )
 from services.catalog import VISIBLE, notices, prices
 from sqlalchemy import func, text
+from sqlalchemy.orm import defer
 
 
 def report(db):
@@ -29,16 +32,23 @@ def report(db):
         for s in sources
         if s.enabled and s.topic == "menu" and TRUST[s.reliability] >= 2
     }
+    menu_branches = {s.branch_id for s in sources if s.enabled and s.topic == "menu"}
     covered = set()
     neighborhoods = defaultdict(Counter)
-    for b, l in branches:
+    for b, location in branches:
         area = neighborhoods[b.neighborhood or "Unknown"]
         area["branches"] += 1
         if b.id in reliable:
             area["covered"] += 1
-            covered.add(l.restaurant_id)
+            covered.add(location.restaurant_id)
     total = db.query(Restaurant).count()
     jobs = db.query(Job).order_by(Job.id.desc()).limit(500).all()
+    attempts = db.query(Attempt).filter(Attempt.job_id.in_([j.id for j in jobs])).all()
+    extractions = sum(a.outcome == "succeeded" for a in attempts)
+    extraction_errors = sum(
+        a.error in ("extraction failed", "invalid snapshot", "no usable facts")
+        for a in attempts
+    )
     states = Counter(j.state for j in jobs)
     failures = Counter()
     per_source = defaultdict(Counter)
@@ -80,13 +90,25 @@ def report(db):
         if db.get_bind().dialect.name == "postgresql"
         else None
     )
+    trends = price_trends(db, live, at)
     return dict(
+        price_trends=trends[:100],
         metrics=dict(
             restaurants=total,
             with_reliable_menu=len(covered),
+            without_menu=total
+            - len(
+                {
+                    location.restaurant_id
+                    for b, location in branches
+                    if b.id in menu_branches
+                }
+            ),
             without_reliable_menu=total - len(covered),
             extracted_items=db.query(MenuItem).count(),
             valid_prices=len(live),
+            recent_decreases=sum(row["delta_cents"] < 0 for row in trends),
+            recent_increases=sum(row["delta_cents"] > 0 for row in trends),
             **{
                 f"meals_under_{cap}": sum(m.price < cap for m in meals)
                 for cap in (5, 10, 15)
@@ -105,7 +127,16 @@ def report(db):
             pending_submissions=db.query(Submission)
             .filter_by(status="pending")
             .count(),
-            running_jobs=states["running"],
+            running_jobs=db.query(Job).filter_by(state="running").count(),
+            successful_refreshes=states["succeeded"] + states["unchanged"],
+            failed_jobs=states["failed"],
+            retries=sum(c["retries"] for c in per_source.values()),
+            attempt_time_ms=sum(a.duration_ms or 0 for a in attempts),
+            extraction_time_ms=sum(a.extraction_ms or 0 for a in attempts),
+            bytes_received=sum(a.bytes_read or 0 for a in attempts),
+            extraction_success_fraction=extractions / (extractions + extraction_errors)
+            if extractions + extraction_errors
+            else None,
             refresh_success_fraction=(states["succeeded"] + states["unchanged"]) / final
             if final
             else None,
@@ -171,13 +202,17 @@ def report(db):
                 ownership_id=s.ownership_id,
             )
             for s in db.query(Submission)
+            .options(defer(Submission.photo))
             .filter_by(status="pending")
             .order_by(Submission.id)
             .limit(100)
         ],
         evidence=[
             dict(id=e.id, source=e.source_id, observed=e.observed)
-            for e in db.query(Evidence).order_by(Evidence.id.desc()).limit(50)
+            for e in db.query(Evidence)
+            .options(defer(Evidence.support))
+            .order_by(Evidence.id.desc())
+            .limit(50)
         ],
     )
 
@@ -186,3 +221,56 @@ def time_month(t):
     from datetime import datetime, timezone
 
     return datetime.fromtimestamp(t, timezone.utc).strftime("%Y-%m")
+
+
+def price_trends(db, live, at):
+    """Compare last two verified prices within one series, never across channels."""
+    active = {
+        (m.id, m.source_id)
+        for m in live
+        if m.kind == "meal" and not m.conflicting_sources
+    }
+    series = (
+        db.query(
+            Variant.item_id.label("item"),
+            Evidence.source_id.label("source"),
+            Evidence.observed.label("observed"),
+            Observation.cents.label("base"),
+            Observation.required_cents.label("required"),
+            Observation.status.label("status"),
+            func.row_number()
+            .over(
+                partition_by=(Observation.variant_id, Evidence.source_id),
+                order_by=(Evidence.observed.desc(), Evidence.id.desc()),
+            )
+            .label("position"),
+        )
+        .select_from(Observation)
+        .join(Evidence)
+        .join(Variant, Variant.id == Observation.variant_id)
+        .filter(Observation.status.in_((*VISIBLE, "unavailable", "conflicting")))
+        .subquery()
+    )
+    pairs = defaultdict(list)
+    for row in (
+        db.query(series).filter(series.c.position <= 2).order_by(series.c.position)
+    ):
+        if (row.item, row.source) in active:
+            pairs[row.item, row.source].append(row)
+    trends = []
+    for (item, source), values in pairs.items():
+        if len(values) != 2:
+            continue
+        new, old = values
+        if (
+            old.status not in VISIBLE
+            or new.observed <= old.observed
+            or new.observed < at - 7 * DAY
+        ):
+            continue
+        delta = new.base + new.required - old.base - old.required
+        if delta:
+            trends.append(
+                dict(item=item, source=source, observed=new.observed, delta_cents=delta)
+            )
+    return sorted(trends, key=lambda row: row["observed"], reverse=True)
