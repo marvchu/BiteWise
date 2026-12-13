@@ -13,3 +13,8 @@ pydantic-settings
 # Testing
 pytest
 httpx
+
+# Data acquisition (free, local)
+beautifulsoup4
+lxml
+pypdf
