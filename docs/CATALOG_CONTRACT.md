@@ -33,3 +33,8 @@ The operator can inspect an offline acquisition directory with the configured vi
 Use a new report filename and a private JSON array of selected report keys after inspecting each source, address, item, evidence and price. Each key pins the full source, location and item. Changes require another review. The second command rolls back unless --apply is added. The importer checks for the dedicated local database. No reviewed input files are committed.
 
 Preview-only listed_v1 sources store unknown channel and null modifier costs with listed status. Only BITEWISE_PREVIEW_LISTINGS=1 includes these in menu queries, subject to existing expiry and branch filters. Keep this variable unset outside local development. Listed prices do not count as verified totals. Never infer a pickup price, confirmed portion, free food guarantee or active discount from a general listing. Revision 0006 refuses a downgrade when null modifier costs are present. Preserve the database before any migration. The original full catalog contract still requires explicit channel and required modifiers.
+
+
+## Integrated acquisition update
+
+The current preview launcher stages backend/data/reviewed_preview.json from backend/data/acquisition in the isolated verification database only. The review_only export adapter is intentionally rejected. Never remove that marker to publish raw acquisition results. Supply independently checked facts using the catalog contract. menu_watch monitors HTML changes separately from offline listed_v1 observations. See DATA_INFRASTRUCTURE_HANDOFF.md for the updated workflow.

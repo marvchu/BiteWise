@@ -171,7 +171,18 @@ def apply_result(db, s, j, result, at, duration):
         fail(s, j, at, result["error"], result.get("stop", False))
         return
     s.fetched = at
-    if not result.get("unchanged"):
+    if s.adapter == "menu_watch":
+        if not result.get("unchanged"):
+            if s.digest:
+                flag(
+                    db,
+                    "menu page changed",
+                    s,
+                    previous=s.digest,
+                    current=result["digest"],
+                )
+            s.changed = at
+    elif not result.get("unchanged"):
         try:
             with db.begin_nested():
                 s.version += 1

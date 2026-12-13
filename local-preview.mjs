@@ -1,6 +1,7 @@
 // The opt-in local preview never starts a crawler or a refresh worker.
 import { readFileSync, existsSync } from 'node:fs'
 import { spawn, execFileSync } from 'node:child_process'
+import { homedir } from 'node:os'
 import { resolve } from 'node:path'
 
 const python = resolve(
@@ -10,9 +11,11 @@ const vite = resolve('frontend/node_modules/vite/bin/vite.js')
 if (!existsSync(python) || !existsSync(vite)) {
   throw new Error('Install backend requirements into .venv and run npm --prefix frontend ci first.')
 }
+const localKey = resolve(homedir(), '.bitewise', 'verify-key')
 const key =
   process.env.VERIFY_PASSWORD ||
-  (existsSync('.venv/verify-key') && readFileSync('.venv/verify-key', 'utf8').trim())
+  (existsSync('.venv/verify-key') && readFileSync('.venv/verify-key', 'utf8').trim()) ||
+  (existsSync(localKey) && readFileSync(localKey, 'utf8').trim())
 if (!key) throw new Error('Set VERIFY_PASSWORD for the dedicated verification volume.')
 const env = {
   ...process.env,
@@ -26,6 +29,10 @@ const env = {
 const opts = { env, stdio: 'inherit', windowsHide: true }
 execFileSync('docker', ['compose', '-f', 'compose.verification.yaml', 'up', '-d', '--wait'], opts)
 execFileSync(python, ['-m', 'alembic', 'upgrade', 'head'], { ...opts, cwd: 'backend' })
+execFileSync(python, [
+  'backend/scripts/preview_acquisition.py', 'backend/data/acquisition',
+  '--approved', 'backend/data/reviewed_preview.json', '--preview', '--apply',
+], opts)
 const api = 'http://127.0.0.1:18091'
 const workers = new Set()
 let stopping = false

@@ -30,3 +30,12 @@ Final verification. 97 tests pass including separate branches, source trends, su
 ## Acquisition preview, 2026-12-13
 
 The remote acquisition branch was at 2fcf35e. The separate checkout also had uncommitted acquisition changes. No merge or edits to that checkout. A private local snapshot of 5,871 menu records yielded 1,402 candidates for further review after strict source, price, evidence and identity checks. Selected 126 listed prices from eight locations for a local preview. 23 were below $10. Checked a repeat import, the actual API counts, price search, details and source link. No claimed checkout totals, promotions, events or polling from this snapshot. 105 tests passed including PostgreSQL and Chrome. See CATALOG_CONTRACT.md for the isolated preview workflow.
+
+
+## Combined release, 2026-12-13
+
+- [x] Integrated 2fcf35e plus a copy of Claude's pending files in c482b5c. Removed a Toast URL query token from the working data. The original acquisition branch already carries the URL in history. Kept the acquisition checkout untouched.
+- [x] Staged 156 reviewed listed prices from 13 restaurants, including 25 under $10. Verified API counts on repeat staging.
+- [x] Audited 52 offers and 15 events. Held all pending evidence.
+- [x] Started 13 permitted HTML page watches. Ten initial baselines succeeded, one robots restriction and two invalid robots responses stopped further attempts.
+- [x] 148 tests passed including PostgreSQL and Chrome. Alembic check, frontend lint and production build passed. One Starlette test client deprecation warning.

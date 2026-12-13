@@ -134,3 +134,16 @@ Measured locally using FastAPI TestClient against Docker PostgreSQL 17, syntheti
 | d862479 | CLI dry runs, schemas, intake cap, scope and trend checks |
 
 Use `git diff --name-only c5a33e4..HEAD` for the complete file manifest. The root package-lock.json was untracked before this work and remains untouched.
+
+
+## Combined release update, December 13, 2026
+
+This supersedes earlier snapshot counts. From the repository root use Python 3.13 in .venv, install backend/requirements.txt, run npm --prefix frontend ci and start Docker Desktop. For a new verification volume set VERIFY_PASSWORD to a dedicated random password and preserve it locally. The launcher also recognizes .venv/verify-key and ~/.bitewise/verify-key. Run npm run dev:local. It upgrades the isolated database through 0006, reapplies eligible reviewed fingerprints, and serves http://127.0.0.1:15191. Search for Pad See Ew, check the listed price and source link, then try the $10 filter. Normal public API mode excludes these unconfirmed listings.
+
+579 establishments and 5,871 extracted rows yielded 1,402 review candidates. Only 156 listings from 13 restaurants passed individual selection for preview. 25 are below $10. Approvals bind the source, restaurant and item. Changed or stale fingerprints are skipped on startup. Existing observations age out after 14 days. Disable invalid sources separately. The legacy load-db command requires explicit --legacy-write for non-dry runs and must never target the managed database. Draft export-catalog pairs are blocked at registration.
+
+Run python backend/scripts/audit_notices.py to repeat triage. 51 unverified offers and one weekly special without explicit savings were withheld. One event ended, three lacked end times and eleven lacked explicit free access evidence. Triage never grants approval.
+
+For watch setup use the same verification DATABASE_URL documented in CATALOG_CONTRACT.md. Run python backend/scripts/preview_acquisition.py backend/data/acquisition --approved backend/data/reviewed_preview.json --watch --apply. Set BITEWISE_REFRESH_HOSTS to the comma-separated approved hostnames and run python backend/scripts/refresh.py separately. Use one worker. Keep the environment scoped to this database. Only selected automation-allowed HTML sources are enrolled. The current interval is 14 days. A successful first fetch sets a baseline. Later changes create review tasks without updating price timestamps. No automated re-extraction or price renewal from these pages. Keep the worker running for scheduled checks. Restarting the preview alone does not start it. Three of 13 initial checks stopped on robots policy. No paid APIs or Instagram access.
+
+Local synthetic PostgreSQL run with 200 imports took 1.831 seconds. Median and p95 were 34.58 and 44.48 ms for homepage, 30.48 and 35.69 ms for filtered restaurants, 8.74 and 10.34 ms for item detail. These are local measurements.

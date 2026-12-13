@@ -525,3 +525,27 @@ def test_unavailable_and_incomplete_evidence(catalog):
     ingest(catalog, s.id, p)
     assert not list(prices(catalog))
     assert catalog.query(Observation).one().status == "conflicting"
+
+
+def test_watch_only_alerts_on_change(catalog):
+    s = register(catalog, spec(adapter="menu_watch", topic="metadata", permitted=True))
+    for digest in ("a", "b"):
+        t = s.due
+        token = claim(catalog, t)
+        finish(catalog, token, {"digest": digest * 64, "size": 123}, t + 1, 10)
+    assert catalog.query(Review).one().reason == "menu page changed"
+    assert not catalog.query(Observation).count()
+    assert not catalog.query(Evidence).count()
+
+
+def test_watch_robots_denied(monkeypatch):
+    import ingestion.fetch as http
+
+    def request(spec, policy=False):
+        assert policy and spec["url"] == "https://example.org/robots.txt"
+        return {"rules": "User-agent: *\nDisallow: /menu"}
+
+    monkeypatch.setattr(http, "download", request)
+    assert fetch(dict(adapter="menu_watch", url="https://example.org/menu"))["stop"]
+    with pytest.raises(ValueError):
+        register(None, spec(adapter="review_only"))

@@ -142,7 +142,7 @@ def inspect_export(folder):
     return candidates
 
 
-def stage(db, candidates, approved):
+def stage(db, candidates, approved, watch=False):
     if not approved or approved - set(candidates):
         raise ValueError("Missing or changed approval. Review source data again.")
     batches = defaultdict(list)
@@ -178,6 +178,23 @@ def stage(db, candidates, approved):
         )
         if not source.enabled:
             raise ValueError(f"Review duplicate source {sid}")
+        if watch and s["automation"] == "allowed" and s["source_type"] == "html_menu":
+            register(
+                db,
+                dict(
+                    place=place,
+                    provider="menu-watch",
+                    external_id=sid,
+                    url=s["url"],
+                    kind="official_menu",
+                    channel="unknown",
+                    topic="metadata",
+                    adapter="menu_watch",
+                    reliability="reviewed",
+                    permitted=True,
+                    interval=max(7, s["refresh_interval_days"]) * DAY,
+                ),
+            )
         facts = [
             dict(
                 name=i["name"],
@@ -221,6 +238,10 @@ def main():
     p.add_argument("--report", type=Path)
     p.add_argument("--approved", type=Path)
     p.add_argument("--apply", action="store_true")
+    p.add_argument("--watch", action="store_true")
+    p.add_argument(
+        "--preview", action="store_true", help="Ignore aged or changed fingerprints"
+    )
     args = p.parse_args()
     candidates = inspect_export(args.folder)
     if args.report:
@@ -242,11 +263,15 @@ def main():
         ):
             p.error("Only the dedicated verification database is supported")
         with SessionLocal() as db:
-            stage(
-                db,
-                candidates,
-                set(json.loads(args.approved.read_text(encoding="utf8"))),
-            )
+            approved = set(json.loads(args.approved.read_text(encoding="utf8")))
+            if args.preview:
+                skipped = approved - candidates.keys()
+                if skipped:
+                    print("Skipped changed or expired approvals", len(skipped))
+                approved -= skipped
+                if not approved:
+                    return
+            stage(db, candidates, approved, args.watch)
             if args.apply:
                 db.commit()
             else:
