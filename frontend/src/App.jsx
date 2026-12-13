@@ -174,6 +174,7 @@ function App() {
           </>
         ) : null}
         <footer className="contribution-links">
+          <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a>
           <a href="/contribute">Share a food tip</a> · <a href="/restaurant">Restaurant updates</a>
         </footer>
       </main>

@@ -139,7 +139,7 @@ def decide(
                 raise HTTPException(409, "Permission required")
             enqueue(db, s, now())
         elif action == "resume":
-            if s.submission_id or not s.enabled:
+            if s.submission_id or s.adapter == "listed_v1" or not s.enabled:
                 raise HTTPException(409, "Cannot poll this source")
             s.permitted = True
             s.due = now()

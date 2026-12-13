@@ -52,7 +52,7 @@ export function MealDetailsDialog({ meal, location, onClose }) {
           <div className="meal-dialog-summary">
             <div className="meal-dialog-cost">
               <strong>{new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(current.price)}</strong>
-              <span>meal price</span>
+              <span>{current.verification_status==='listed'?'listed price':'meal price'}</span>
             </div>
             {walkingDistance !== null ? (
               <div className="map-distance-summary">
@@ -74,7 +74,7 @@ export function MealDetailsDialog({ meal, location, onClose }) {
             {location.error ? <p>{location.error}</p> : null}
             {!location.coordinates && destination ? <p>Use your location to see where you are relative to the restaurant.</p> : null}
           </div>
-          <p>{current.channel?.replaceAll('_',' ')} {current.required_modifier_cents ? '· Includes required modifiers' : ''}</p>
+          <p>{current.channel!=='unknown' && current.channel?.replaceAll('_',' ')} {current.required_modifier_cents ? '· Includes required modifiers' : ''}</p>
           <EvidenceLine item={current} />
           <div className="meal-dialog-actions">
             {!location.coordinates && destination ? (

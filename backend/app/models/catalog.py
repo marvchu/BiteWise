@@ -145,7 +145,7 @@ class Observation(Base):
     variant_id = ref("item_variants")
     evidence_id = ref("source_evidence")
     cents = Column(Integer, nullable=False)
-    required_cents = Column(Integer, nullable=False)
+    required_cents = Column(Integer, nullable=True)
     maximum = Column(Integer)
     calories = Column(Integer)
     calories_max = Column(Integer)
@@ -154,6 +154,10 @@ class Observation(Base):
     status = label()
     __table_args__ = (
         UniqueConstraint("variant_id", "evidence_id"),
+        CheckConstraint(
+            "cents between 1 and 10000 AND (maximum IS NULL OR maximum between cents and 10000)",
+            name="listed_price_bounds",
+        ),
         CheckConstraint(
             "cents > 0 and required_cents >= 0 and cents + required_cents <= 10000"
         ),
@@ -165,6 +169,14 @@ class Observation(Base):
             "calories_max is null or (calories is not null and calories_max between calories and 5000)"
         ),
     )
+
+    @property
+    def displayed_cents(self):
+        return (
+            self.cents
+            if self.required_cents is None
+            else self.cents + self.required_cents
+        )
 
 
 class Notice(Base):

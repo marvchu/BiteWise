@@ -39,7 +39,10 @@ export function RestaurantResults({ query, results, error, hasSearched, onViewDe
                 <Distance miles={restaurant.distance_miles} />
               </div>
               <strong className="result-price">
-                From {formatPrice(restaurant.lowest_matching_price)}
+                {restaurant.matching_items.some((i) => i.verification_status === 'listed')
+                  ? 'Listed from'
+                  : 'From'}{' '}
+                {formatPrice(restaurant.lowest_matching_price)}
               </strong>
               <div className="matching-items">
                 {restaurant.matching_items.map((item) => (
@@ -71,7 +74,7 @@ function MealInfo({ meal }) {
       <p>
         {[
           meal.restaurant_name,
-          meal.channel?.replaceAll('_', ' '),
+          meal.channel === 'unknown' ? null : meal.channel?.replaceAll('_', ' '),
           meal.kind !== 'meal' && meal.kind !== 'unknown' && meal.kind,
         ]
           .filter(Boolean)
@@ -131,7 +134,9 @@ export function FeaturedMeal({ meal, budget, sort, onViewDetails }) {
       ? 'Closest'
       : sort === 'recommended'
         ? 'Recommended'
-        : 'Best price'
+        : meal.verification_status === 'listed'
+          ? 'Lowest listed price'
+          : 'Best price'
   return (
     <section className="featured" aria-labelledby="featured-title">
       <div>

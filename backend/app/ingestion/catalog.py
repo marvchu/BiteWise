@@ -200,6 +200,13 @@ def register(db, data):
         or "\\" in spec.url
     ):
         raise ValueError("public HTTPS evidence URL required")
+    if spec.adapter == "listed_v1" and (
+        spec.permitted
+        or spec.channel != "unknown"
+        or spec.topic != "menu"
+        or spec.submission_id
+    ):
+        raise ValueError("Only offline menu listings are supported")
     if spec.topic != "event" and not spec.place:
         raise ValueError("location required")
     if spec.reliability == "official" and spec.kind not in (
@@ -282,6 +289,16 @@ class Fact(Contract):
     removed: bool = False
 
 
+class ListedFact(Fact):
+    """An explicitly reviewed menu listing, without checkout information."""
+
+    channel: Literal["unknown"]
+    required_modifiers: None
+    complete: Literal[False]
+    price_max: None = None
+    removed: Literal[False] = False
+
+
 class Metadata(Contract):
     cuisine: Name | None = Field(None, max_length=100)
     neighborhood: Name | None = Field(None, max_length=100)
@@ -326,15 +343,27 @@ def status(source):
 
 
 def record_price(db, s, e, row, b, location):
-    f = Fact.model_validate(row)
+    listed = (
+        s.adapter == "listed_v1"
+        and s.kind == "official_menu"
+        and s.reliability == "reviewed"
+        and not s.permitted
+    )
+    f = (ListedFact if listed else Fact).model_validate(row)
     if len(norm(f.category)) > 100:
         raise ValueError("category too long")
-    if not b or s.topic != "menu" or f.channel != s.channel or f.channel == "unknown":
+    if (
+        not b
+        or s.topic != "menu"
+        or f.channel != s.channel
+        or (f.channel == "unknown" and not listed)
+    ):
         raise ValueError("price scope mismatch")
     base = money(f.price)
     high = money(f.price_max) if f.price_max is not None else None
-    required = sum(map(money, f.required_modifiers))
-    if (high or base) + required > 10000 or (high and high < base):
+    required = None if listed else sum(map(money, f.required_modifiers))
+    display = base if listed else base + required
+    if (display if high is None else high + required) > 10000 or (high and high < base):
         raise ValueError("invalid price range")
     if f.calories_max is not None and (
         f.calories is None or f.calories_max < f.calories
@@ -368,7 +397,7 @@ def record_price(db, s, e, row, b, location):
                 restaurant_id=location.restaurant_id,
                 name=f.name,
                 category=f.category,
-                price=Decimal(base + required) / 100,
+                price=Decimal(display) / 100,
             ),
         )
         v = save(
@@ -426,6 +455,8 @@ def record_price(db, s, e, row, b, location):
             raise ValueError("conflicting duplicate")
         return
     state = "unavailable" if f.removed and status(s) == "source_verified" else status(s)
+    if listed:
+        state = "listed"
     previous = (
         db.query(Observation, Evidence)
         .options(defer(Evidence.support))
@@ -442,8 +473,8 @@ def record_price(db, s, e, row, b, location):
         seen.add(ev.source_id)
         if old.expires <= now() or old.status != "source_verified" or f.removed:
             continue
-        before = old.cents + old.required_cents
-        after = base + required
+        before = old.displayed_cents
+        after = display
         if ev.source_id == s.id and (
             max(before, after) >= 2 * min(before, after)
             or (ev.observed == e.observed and before != after)

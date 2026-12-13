@@ -81,7 +81,7 @@ def test_portal(catalog, monkeypatch):
                             "heading", name="Bowl", exact=True
                         ).first.wait_for()
                         page.get_by_role("button", name="Filters", exact=True).click()
-                        page.get_by_label("Pickup or dine-in").select_option("pickup")
+                        page.get_by_label("Exclude delivery").select_option("pickup")
                         page.get_by_role("button", name="Use dark theme").click()
                         page.get_by_role("button", name="Use light theme").click()
                         page.get_by_label("All food", exact=True).select_option("snack")

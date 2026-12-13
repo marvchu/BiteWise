@@ -21,7 +21,7 @@ from sqlalchemy.orm import defer
 
 def report(db):
     at = now()
-    live = list(prices(db, at=at))
+    live = [m for m in prices(db, at=at) if m.verification_status in VISIBLE]
     meals = [m for m in live if m.kind == "meal" and m.channel != "delivery"]
     deals, events = notices(db, at)
     sources = db.query(Source).order_by(Source.id).all()
@@ -30,7 +30,10 @@ def report(db):
     reliable = {
         s.branch_id
         for s in sources
-        if s.enabled and s.topic == "menu" and TRUST[s.reliability] >= 2
+        if s.enabled
+        and s.adapter != "listed_v1"
+        and s.topic == "menu"
+        and TRUST[s.reliability] >= 2
     }
     menu_branches = {s.branch_id for s in sources if s.enabled and s.topic == "menu"}
     covered = set()
@@ -107,6 +110,9 @@ def report(db):
             without_reliable_menu=total - len(covered),
             extracted_items=db.query(MenuItem).count(),
             valid_prices=len(live),
+            preview_observations=db.query(Observation)
+            .filter_by(status="listed")
+            .count(),
             recent_decreases=sum(row["delta_cents"] < 0 for row in trends),
             recent_increases=sum(row["delta_cents"] > 0 for row in trends),
             **{

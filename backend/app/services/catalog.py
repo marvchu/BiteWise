@@ -1,5 +1,6 @@
 """Publication policy shared by all public routes and the quality report."""
 
+import os
 from collections import defaultdict
 from datetime import datetime, timezone
 from zoneinfo import ZoneInfo
@@ -35,6 +36,11 @@ def provenance(s, e, status):
 
 def prices(db, coordinates=None, item_id=None, at=None):
     at = at or now()
+    allowed = (
+        (*VISIBLE, "listed")
+        if os.getenv("BITEWISE_PREVIEW_LISTINGS") == "1"
+        else VISIBLE
+    )
     # A later removal or expired fact must not resurrect an older price.
     ranking = (
         db.query(
@@ -48,7 +54,7 @@ def prices(db, coordinates=None, item_id=None, at=None):
         )
         .join(Evidence)
         .filter(
-            Observation.status.in_((*VISIBLE, "unavailable", "conflicting")),
+            Observation.status.in_((*allowed, "unavailable", "conflicting")),
             Evidence.observed <= at,
         )
     )
@@ -97,13 +103,13 @@ def prices(db, coordinates=None, item_id=None, at=None):
             reverse=True,
         )
         o, e, s, v, b, location, r, i = choices[0]
-        if o.status not in VISIBLE:
+        if o.status not in allowed:
             continue
         disagreements = [
             row
             for row in choices[1:]
-            if row[0].status not in VISIBLE
-            or row[0].cents + row[0].required_cents != o.cents + o.required_cents
+            if row[0].status not in allowed
+            or row[0].displayed_cents != o.displayed_cents
             or row[0].maximum != o.maximum
         ]
         conflict = bool(disagreements)
@@ -120,8 +126,10 @@ def prices(db, coordinates=None, item_id=None, at=None):
             restaurant_name=r.name,
             name=i.name + (f" ({v.portion})" if v.portion else ""),
             category=i.category,
-            price=(o.cents + o.required_cents) / 100,
-            price_max=(o.maximum + o.required_cents) / 100 if o.maximum else None,
+            price=o.displayed_cents / 100,
+            price_max=(o.maximum + o.required_cents) / 100
+            if o.maximum and o.required_cents is not None
+            else None,
             calories=o.calories,
             calories_max=o.calories_max,
             location=LocationSummary.model_validate(location, from_attributes=True),

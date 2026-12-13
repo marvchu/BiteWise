@@ -17,7 +17,7 @@ const options = {
     ['free_item', 'Free item offers'],
   ],
   channel: [
-    'Pickup or dine-in',
+    'Exclude delivery',
     ['pickup', 'Pickup'],
     ['dine_in', 'Dine-in'],
     ['delivery', 'Delivery menu'],

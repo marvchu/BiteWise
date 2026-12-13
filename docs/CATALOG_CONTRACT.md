@@ -18,3 +18,18 @@ Original Chipotle CLI and JSON remain usable as legacy staging. To publish, spli
 4. Metadata snapshots use metadata as a single-element array. Possible fields are cuisine, neighborhood, closed and open_until. An explicit open window must end within the next 24 hours. Metadata changes queue for staff review. Send one absolute window per happy hour occurrence. The offer source binds the channel. Promotions do not silently change regular menu prices.
 5. Adapter integration belongs in the static ADAPTERS dictionary in backend/app/ingestion/fetch.py. A callable accepts bytes from a single allowed request and returns a JSON-serializable snapshot dictionary, including source-authored or independently verified observed time. No registration fields, credentials or additional network requests. Raise on incomplete extraction. The worker validates before advancing HTTP cache validators. Use a new source identifier when switching extractor versions or URL scope. No dynamic imports from database values.
 6. Run isolated tests for the new adapter and compare public /menu-items, /deals and /free-food against source evidence. A successful CLI return means the transaction completed. Review the per-evidence counts and quarantined rows before declaring coverage.
+
+## Offline acquisition v1 preview
+
+This workflow is independent of the production registration path. From this worktree root, with Docker Desktop running and the verification environment set up per DATA_INFRASTRUCTURE_HANDOFF.md, run `npm run dev:local`. It starts isolated PostgreSQL, upgrades to revision 20261213_0006 and runs the API and UI on loopback ports 18091 and 15191. It uses the existing verification password or .venv/verify-key. It does not start a network worker. Ctrl+C stops the app processes. The database volume persists. Other checkouts need their own reviewed import.
+
+The operator can inspect an offline acquisition directory with the configured virtual environment and verification DATABASE_URL:
+
+```powershell
+.venv/Scripts/python backend/scripts/preview_acquisition.py .venv/acq-snapshot --report .venv/candidates-new.json
+.venv/Scripts/python backend/scripts/preview_acquisition.py .venv/acq-snapshot --approved .venv/selected.json
+```
+
+Use a new report filename and a private JSON array of selected report keys after inspecting each source, address, item, evidence and price. Each key pins the full source, location and item. Changes require another review. The second command rolls back unless --apply is added. The importer checks for the dedicated local database. No reviewed input files are committed.
+
+Preview-only listed_v1 sources store unknown channel and null modifier costs with listed status. Only BITEWISE_PREVIEW_LISTINGS=1 includes these in menu queries, subject to existing expiry and branch filters. Keep this variable unset outside local development. Listed prices do not count as verified totals. Never infer a pickup price, confirmed portion, free food guarantee or active discount from a general listing. Revision 0006 refuses a downgrade when null modifier costs are present. Preserve the database before any migration. The original full catalog contract still requires explicit channel and required modifiers.

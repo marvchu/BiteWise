@@ -26,3 +26,7 @@ Phase 12. Filters and recommended order shared by homepage, menu and restaurant 
 Phases 13–14. Revision 20261213_0005 stores attempt outcomes, timings and bytes. Metadata refresh now opens review tasks. Ownership approval requires a callback challenge. 94 tests passed with PostgreSQL and Chrome enabled. No external sources polled. See DATA_INFRASTRUCTURE_HANDOFF.md for deployment and limitations.
 
 Final verification. 97 tests pass including separate branches, source trends, submission privacy, conflicts, attempts, migration round trips, concurrent claims and Chrome. Added schema export, dry runs and a pending submission cap. The isolated database contains zero production or synthetic listings after tests.
+
+## Acquisition preview, 2026-12-13
+
+The remote acquisition branch was at 2fcf35e. The separate checkout also had uncommitted acquisition changes. No merge or edits to that checkout. A private local snapshot of 5,871 menu records yielded 1,402 candidates for further review after strict source, price, evidence and identity checks. Selected 126 listed prices from eight locations for a local preview. 23 were below $10. Checked a repeat import, the actual API counts, price search, details and source link. No claimed checkout totals, promotions, events or polling from this snapshot. 105 tests passed including PostgreSQL and Chrome. See CATALOG_CONTRACT.md for the isolated preview workflow.
