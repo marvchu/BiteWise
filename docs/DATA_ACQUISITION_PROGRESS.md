@@ -32,14 +32,29 @@ Existing architecture notes:
 
 ## Checklist
 
-- [x] Phase 0 — Repository audit and baseline
-- [ ] Phase 1 — Berkeley restaurant discovery (target ≥150)
-- [ ] Phase 2 — Persistent source registry
-- [ ] Phase 3 — Ordering-platform research + provider detection
-- [ ] Phase 4 — Universal menu extraction pipeline
-- [ ] Phase 5 — Offers / deals extraction
-- [ ] Phase 6 — Social media promotion discovery (permitted methods only)
-- [ ] Phase 7 — Campus free food events
-- [ ] Phase 8 — Initial population
-- [ ] Phase 9 — Reliability (backoff, caching, hashing, logs, idempotency)
-- [ ] Phase 10 — Evaluation + handoff
+- [x] Phase 0: Repository audit and baseline
+- [x] Phase 1: Berkeley restaurant discovery. 579 establishments from OSM (ODbL), 374 with a verified official website (16 found by verified domain guessing), 273 within a 15-minute walk.
+- [x] Phase 2: Persistent source registry (`sources.json`, 1,443 sources, with status, hashes, ETag/Last-Modified, automation policy and limitations).
+- [x] Phase 3: Ordering-platform research and provider detection. See `docs/data-acquisition/SOURCE_RESEARCH.md`. Eight site-builder adapters plus ChowNow JSON-LD.
+- [x] Phase 4: Layered extraction: JSON-LD → platform adapters → generic line parser → PDF → OCR (optional, not installed) → Playwright render (optional). Paid AI is not used.
+- [x] Phase 5: Offers. 52 consolidated, all with evidence. Only 1 has an explicit validity window; the rest stay `unverified`.
+- [x] Phase 6: Social promotions. Automated scraping was rejected because of terms and login requirements. Added `import-promo` (URL, caption, screenshot) and `import-menu`. Social profiles are registered as `manual_only`.
+- [x] Phase 7: Campus free food. LiveWhale feed scanned (1,100 events), 14 upcoming items graded by food certainty, plus the Basic Needs pantry (manual record).
+- [x] Phase 8: Initial population (see the metrics table below).
+- [x] Phase 9: Reliability: robots.txt, per-host delay, backoff and Retry-After, conditional requests, content hashing, disk cache, JSON-lines logs, incremental merges, idempotent loader, `revalidate` without the network.
+- [x] Phase 10: Evaluation. Results are in `docs/data-acquisition/EVALUATION.md`; the remaining-work worklist is in the coverage report.
+
+## Population vs. targets (2026-12-13)
+
+| Target | Goal | Result |
+|---|---|---|
+| Establishments discovered | 150 | **579** |
+| Restaurants with a reliable menu (priced official source) | 100 | **96** (short by 4; see the worklist) |
+| Menu prices with evidence | 2,000 | **5,468** |
+| Meals under $10 | 200 | **728** (at 65 restaurants) |
+| Reusable extraction adapters | 5 | **8 site adapters**, plus JSON-LD, PDF and render |
+| Fabricated values | 0 | **0**: every price has verbatim evidence and a source URL |
+
+Biggest gap: Southside/Telegraph and campus places sell mostly through Toast, Snackpass or
+Square. Those platforms are behind bot protection or prohibit automated access, so they need
+manual import or the owner's permission.

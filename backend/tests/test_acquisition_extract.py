@@ -218,3 +218,71 @@ def test_day_and_time_parsing():
     assert parse_days("Tues-Thurs") == ["Tue", "Wed", "Thu"]
     assert parse_time_range("3pm - close") == ("15:00", "close")
     assert parse_time_range("11:30am - 2:45pm") == ("11:30", "14:45")
+
+
+# --------------------------------------------------------------- manual imports
+
+def test_manual_promo_import_keeps_url_date_and_evidence():
+    from acquisition.manual_import import import_promotion
+
+    published = datetime(2026, 12, 10, tzinfo=timezone.utc)
+    source, found, notes = import_promotion(
+        "r", "https://www.instagram.com/p/abc/", text="Finals week special!\nStudents get 15% off with Cal ID",
+        published=published, platform="instagram")
+    assert [o.offer_type.value for o in found] == ["student_discount"]
+    assert found[0].origin.value == "manual" and found[0].observed_at == published
+    assert found[0].source_url == "https://www.instagram.com/p/abc/" and "15% off" in found[0].evidence
+    assert source.automation.value == "manual_only"
+
+
+def test_manual_menu_import_from_text_file(tmp_path):
+    from acquisition.manual_import import import_menu
+
+    menu = tmp_path / "menu.txt"
+    menu.write_text("BOWLS\nTeriyaki Bowl $10.50\nTofu Bowl $9.50\nSIDES\nMiso Soup $3\n", encoding="utf-8")
+    source, items, _ = import_menu("r", menu, "https://example.com/menu")
+    assert {i.name for i in items} == {"Teriyaki Bowl", "Tofu Bowl", "Miso Soup"}
+    assert all(i.origin.value == "manual" for i in items)
+    assert source.item_count == 3
+
+
+def test_nutrition_panel_rows_are_not_items():
+    from acquisition.extract.text_menu import parse_lines
+
+    lines = ["Latte", "Rich espresso and steamed milk.", "1", "Calories", "150", "Total Fat (g)", "6",
+             "Sugars (g)", "20", "Protein (g)", "9", "Protein Bowl $12.50"]
+    items = parse_lines(lines)
+    assert [(i.name, str(i.price)) for i in items] == [("Protein Bowl", "12.50")]
+
+
+def test_junk_names_rejected_and_leading_price_stripped():
+    from acquisition.extract.text_menu import junk_name, parse_lines
+
+    for bad in ["15% Off", "Large - Dozen", "$Bottle", "Sodium (mg)"]:
+        assert junk_name(bad), bad
+    for good in ["Protein Bowl", "Iron Chef Roll", "Chicken (8 pcs)"]:
+        assert not junk_name(good), good
+    items = parse_lines(["$20 Tekka Don", "(tuna sashimi over sushi rice)", "$20"])
+    assert [(i.name, str(i.price)) for i in items] == [("Tekka Don", "20.00")]
+
+
+def test_url_hints_and_sauce_choice_sections():
+    from acquisition.extract.prices import url_hints
+
+    assert url_hints("https://x.example/catering-menu")["catering"]
+    assert url_hints("https://x.example/drink-menu")["not_meal"]
+    assert url_hints("https://x.example/products/pumpkin-latte")["not_meal"]
+    assert not any(url_hints("https://x.example/menu").values())
+    # A "choose a sauce" section with full-priced pastas is not an add-on list...
+    assert classify_item("Primavera", "Choose one of our sauces below", Decimal("17.00")) == (False, True)
+    # ...but a cheap sauce is.
+    assert classify_item("Pesto", "Sauces", Decimal("2.00"))[0] is True
+    assert classify_item("Averna", "amari", Decimal("11.00")) == (False, False)
+
+
+def test_sold_by_weight_is_retail():
+    from acquisition.extract.prices import sold_by_weight
+
+    assert sold_by_weight("Everything | $21.95 / | lb")
+    assert sold_by_weight("Organic House Blend $29.99")
+    assert not sold_by_weight("Carne Asada | $9.95")

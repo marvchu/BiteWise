@@ -32,6 +32,25 @@ BAD_NAME_RE = re.compile(
     re.I,
 )
 
+# Rows of a nutrition facts panel ("Sugars (g) | 50") are not priced items.
+NUTRIENT_NAME_RE = re.compile(
+    r"^(calories|total fat|saturated fat|trans fat|cholesterol|sodium|(total )?carbohydrates?|dietary fiber|fiber|"
+    r"(total |added )?sugars?|protein|caffeine|potassium|calcium|iron|vitamin [a-e])"
+    r"\s*(\((g|mg|mcg|kcal|cal|%\s*dv)\))?\s*:?\s*$"
+    r"|\((g|mg|mcg|%\s*dv)\)\s*$",
+    re.I,
+)
+PERCENT_NAME_RE = re.compile(r"^\s*\d{1,3}\s?%")  # "15% Off" is a promo banner, not an item
+QUANTITY_ONLY_RE = re.compile(
+    r"^((small|medium|large|regular|half|full)\s*[-–/]?\s*)?(dozen|half[- ]dozen|each|tray|pan|platter)$", re.I)
+LEADING_PRICE_RE = re.compile(r"^\$\s?\d{1,3}(?:[.,]\d{1,2})?\s*(/\s*\d*\s*[a-z]+\.?)?\s*", re.I)
+
+
+def junk_name(name: str) -> bool:
+    """Names that can never be a menu item, whatever extraction method produced them."""
+    return bool(BAD_NAME_RE.search(name) or NUTRIENT_NAME_RE.search(name) or PERCENT_NAME_RE.match(name)
+                or QUANTITY_ONLY_RE.match(name.strip()) or name.lstrip().startswith("$"))
+
 
 def _clean(line: str) -> str:
     line = line.replace("\xa0", " ").replace("​", "")
@@ -73,9 +92,10 @@ def _emit(name: str, desc: list[str], prices: list[Decimal], section: Optional[s
           confidence: float, sizes: Optional[list[dict]] = None) -> Optional[RawItem]:
     name = LEADER_RE.sub(" ", name).strip(" -–—:|•*")
     name = re.sub(r"\s+", " ", name)
+    name = LEADING_PRICE_RE.sub("", name).strip(" -–—:|•*")  # "$20 Tekka Don" -> "Tekka Don"
     if not name or not WORD_RE.search(name) or len(name) > 90 or NON_ITEM_RE.search(name):
         return None
-    if not prices or BAD_NAME_RE.search(name):
+    if not prices or junk_name(name):
         return None
     ordered = sorted(prices)
     return RawItem(
@@ -275,12 +295,17 @@ def parse_lines(lines: Iterable[str], headings: Optional[set[str]] = None, metho
             if match and re.search(r"cal", match.group(0), re.I):
                 item.calories = int(match.group(1))
                 item.calories_max = int(match.group(2)) if match.group(2) else None
+    if sum(1 for l in lines if NUTRIENT_NAME_RE.search(l.split("|")[0].strip())) >= 3:
+        # A nutrition panel is on the page: bare numbers are nutrient amounts, keep only $-marked prices.
+        items = [item for item in items if "$" in item.evidence]
     return dedupe_items(items)
 
 
 def dedupe_items(items: list[RawItem]) -> list[RawItem]:
     seen: dict[tuple[str, Optional[str], Decimal], RawItem] = {}
     for item in items:
+        if junk_name(item.name):
+            continue
         key = (item.name.lower(), (item.section or "").lower(), item.price)
         if key not in seen:
             seen[key] = item

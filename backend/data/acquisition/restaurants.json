@@ -16,12 +16,15 @@
    "longitude": "-122.260007",
    "neighborhood": "Southside / Telegraph",
    "walk_minutes_from_campus": 6,
-   "website_url": null,
+   "website_url": "https://1951coffee.com/",
    "phone": null,
    "opening_hours": null,
-   "ordering_url": null,
+   "ordering_url": "https://squareup.com/gift/ASS0HVVVGZNS8/order",
    "menu_url": null,
-   "social": {},
+   "social": {
+    "instagram": "https://instagram.com/1951coffee",
+    "facebook": "https://www.facebook.com/1951coffee"
+   },
    "brand": null,
    "operating_status": "unknown",
    "external_ids": {
@@ -34,9 +37,16 @@
      "retrieved_at": "2026-12-13T21:27:14Z",
      "license": "ODbL-1.0 (c) OpenStreetMap contributors",
      "note": "OSM check_date=n/a"
+    },
+    {
+     "source": "domain_guess",
+     "source_url": "https://1951coffee.com/",
+     "retrieved_at": "2026-12-13T22:03:48.647777Z",
+     "license": null,
+     "note": "verified: name + address 2410 channing way"
     }
    ],
-   "last_verified_at": null,
+   "last_verified_at": "2026-12-13T22:01:32.970452Z",
    "origin": "imported"
   },
   {
@@ -1217,12 +1227,15 @@
    "longitude": "-122.253335",
    "neighborhood": "Elmwood / College Ave",
    "walk_minutes_from_campus": 22,
-   "website_url": null,
+   "website_url": "https://www.bakerandcommons.com/",
    "phone": null,
    "opening_hours": null,
-   "ordering_url": null,
+   "ordering_url": "https://www.toasttab.com/bakerandcommons",
    "menu_url": null,
-   "social": {},
+   "social": {
+    "facebook": "https://www.facebook.com/bakerandcommons",
+    "instagram": "http://instagram.com/bakerandcommons"
+   },
    "brand": null,
    "operating_status": "unknown",
    "external_ids": {
@@ -1235,9 +1248,16 @@
      "retrieved_at": "2026-12-13T21:27:14Z",
      "license": "ODbL-1.0 (c) OpenStreetMap contributors",
      "note": "OSM check_date=n/a"
+    },
+    {
+     "source": "domain_guess",
+     "source_url": "https://www.bakerandcommons.com/",
+     "retrieved_at": "2026-12-13T22:03:48.647777Z",
+     "license": null,
+     "note": "verified: name + address 2900 college avenue"
     }
    ],
-   "last_verified_at": null,
+   "last_verified_at": "2026-12-13T22:08:43.632563Z",
    "origin": "imported"
   },
   {
@@ -1831,12 +1851,14 @@
    "longitude": "-122.266177",
    "neighborhood": "Downtown",
    "walk_minutes_from_campus": 10,
-   "website_url": null,
+   "website_url": "https://www.bingecoffeehouse.com/",
    "phone": null,
    "opening_hours": null,
-   "ordering_url": null,
+   "ordering_url": "https://order.snackpass.co/bingecoffeehouse",
    "menu_url": null,
-   "social": {},
+   "social": {
+    "instagram": "https://www.instagram.com/bingecoffeehouse/?hl=en"
+   },
    "brand": null,
    "operating_status": "unknown",
    "external_ids": {
@@ -1849,9 +1871,16 @@
      "retrieved_at": "2026-12-13T21:27:14Z",
      "license": "ODbL-1.0 (c) OpenStreetMap contributors",
      "note": "OSM check_date=2026-08-27"
+    },
+    {
+     "source": "domain_guess",
+     "source_url": "https://www.bingecoffeehouse.com/",
+     "retrieved_at": "2026-12-13T22:03:48.647777Z",
+     "license": null,
+     "note": "verified: name + address 2199 bancroft way"
     }
    ],
-   "last_verified_at": null,
+   "last_verified_at": "2026-12-13T22:08:43.721859Z",
    "origin": "imported"
   },
   {
@@ -2085,7 +2114,7 @@
    "longitude": "-122.290854",
    "neighborhood": "University Ave",
    "walk_minutes_from_campus": 44,
-   "website_url": null,
+   "website_url": "https://www.bobosushi.com/",
    "phone": null,
    "opening_hours": null,
    "ordering_url": null,
@@ -2103,9 +2132,16 @@
      "retrieved_at": "2026-12-13T21:27:14Z",
      "license": "ODbL-1.0 (c) OpenStreetMap contributors",
      "note": "OSM check_date=2026-12-02"
+    },
+    {
+     "source": "domain_guess",
+     "source_url": "https://www.bobosushi.com/",
+     "retrieved_at": "2026-12-13T22:03:48.647777Z",
+     "license": null,
+     "note": "verified: name + address 2215 san pablo avenue"
     }
    ],
-   "last_verified_at": null,
+   "last_verified_at": "2026-12-13T22:08:47.059845Z",
    "origin": "imported"
   },
   {
@@ -3147,12 +3183,16 @@
    "longitude": "-122.253222",
    "neighborhood": "Elmwood / College Ave",
    "walk_minutes_from_campus": 25,
-   "website_url": null,
+   "website_url": "https://cafenatedcoffee.com/",
    "phone": null,
    "opening_hours": null,
-   "ordering_url": null,
+   "ordering_url": "https://cafenated.square.site",
    "menu_url": null,
-   "social": {},
+   "social": {
+    "facebook": "https://www.facebook.com/Cafenated.co?mibextid=LQQJ4d",
+    "twitter": "https://twitter.com/cafenatedco",
+    "instagram": "https://instagram.com/cafenatedcoffeeco?igshid=YmMyMTA2M2Y="
+   },
    "brand": null,
    "operating_status": "unknown",
    "external_ids": {
@@ -3165,9 +3205,16 @@
      "retrieved_at": "2026-12-13T21:27:14Z",
      "license": "ODbL-1.0 (c) OpenStreetMap contributors",
      "note": "OSM check_date=n/a"
+    },
+    {
+     "source": "domain_guess",
+     "source_url": "https://cafenatedcoffee.com/",
+     "retrieved_at": "2026-12-13T22:03:48.647777Z",
+     "license": null,
+     "note": "verified: name + address 2960 college avenue"
     }
    ],
-   "last_verified_at": null,
+   "last_verified_at": "2026-12-13T22:04:00.988558Z",
    "origin": "imported"
   },
   {
@@ -3899,12 +3946,14 @@
    "longitude": "-122.270719",
    "neighborhood": "South Shattuck / Adeline",
    "walk_minutes_from_campus": 41,
-   "website_url": null,
+   "website_url": "https://www.chensgardenberkeley.com/",
    "phone": null,
    "opening_hours": null,
-   "ordering_url": null,
+   "ordering_url": "https://www.yelp.com/biz/chen-s-garden-berkeley",
    "menu_url": null,
-   "social": {},
+   "social": {
+    "facebook": "https://www.facebook.com/profile.php?id=100089146868791"
+   },
    "brand": null,
    "operating_status": "unknown",
    "external_ids": {
@@ -3917,9 +3966,16 @@
      "retrieved_at": "2026-12-13T21:27:14Z",
      "license": "ODbL-1.0 (c) OpenStreetMap contributors",
      "note": "OSM check_date=n/a"
+    },
+    {
+     "source": "domain_guess",
+     "source_url": "https://www.chensgardenberkeley.com/",
+     "retrieved_at": "2026-12-13T22:03:48.647777Z",
+     "license": null,
+     "note": "verified: name + address 1818 alcatraz avenue"
     }
    ],
-   "last_verified_at": null,
+   "last_verified_at": "2026-12-13T22:08:47.056660Z",
    "origin": "imported"
   },
   {
@@ -5850,11 +5906,11 @@
    "longitude": "-122.26714",
    "neighborhood": "Downtown",
    "walk_minutes_from_campus": 14,
-   "website_url": null,
+   "website_url": "https://eggysberkeley.com/",
    "phone": null,
    "opening_hours": null,
    "ordering_url": null,
-   "menu_url": null,
+   "menu_url": "https://eggysberkeley.com/brunch",
    "social": {
     "instagram": "https://www.instagram.com/eggysberkeley"
    },
@@ -5870,9 +5926,16 @@
      "retrieved_at": "2026-12-13T21:27:14Z",
      "license": "ODbL-1.0 (c) OpenStreetMap contributors",
      "note": "OSM check_date=2026-11-11"
+    },
+    {
+     "source": "domain_guess",
+     "source_url": "https://eggysberkeley.com/",
+     "retrieved_at": "2026-12-13T22:03:48.647777Z",
+     "license": null,
+     "note": "verified: name + address 2451 shattuck avenue"
     }
    ],
-   "last_verified_at": null,
+   "last_verified_at": "2026-12-13T22:06:34.468153Z",
    "origin": "imported"
   },
   {
@@ -6314,7 +6377,7 @@
    "longitude": "-122.29359",
    "neighborhood": "West Berkeley / 4th St",
    "walk_minutes_from_campus": 47,
-   "website_url": null,
+   "website_url": "https://www.evergreenberkeley.com/",
    "phone": null,
    "opening_hours": null,
    "ordering_url": null,
@@ -6334,9 +6397,16 @@
      "retrieved_at": "2026-12-13T21:27:14Z",
      "license": "ODbL-1.0 (c) OpenStreetMap contributors",
      "note": "OSM check_date=n/a"
+    },
+    {
+     "source": "domain_guess",
+     "source_url": "https://www.evergreenberkeley.com/",
+     "retrieved_at": "2026-12-13T22:03:48.647777Z",
+     "license": null,
+     "note": "verified: name + address 1621 san pablo avenue"
     }
    ],
-   "last_verified_at": null,
+   "last_verified_at": "2026-12-13T22:08:50.813414Z",
    "origin": "imported"
   },
   {
@@ -7079,13 +7149,14 @@
    "longitude": "-122.295819",
    "neighborhood": null,
    "walk_minutes_from_campus": 53,
-   "website_url": null,
+   "website_url": "https://glomthai.com/",
    "phone": null,
    "opening_hours": null,
-   "ordering_url": null,
-   "menu_url": null,
+   "ordering_url": "https://www.doordash.com/store/glom-thai-albany-45386805/",
+   "menu_url": "https://glomthai.com/menu/index.html",
    "social": {
-    "instagram": "https://www.instagram.com/glomthai"
+    "instagram": "https://www.instagram.com/glomthai",
+    "tiktok": "https://www.tiktok.com/@glomthai"
    },
    "brand": null,
    "operating_status": "unknown",
@@ -7099,9 +7170,16 @@
      "retrieved_at": "2026-12-13T21:27:14Z",
      "license": "ODbL-1.0 (c) OpenStreetMap contributors",
      "note": "OSM check_date=n/a"
+    },
+    {
+     "source": "domain_guess",
+     "source_url": "https://glomthai.com/",
+     "retrieved_at": "2026-12-13T22:03:48.647777Z",
+     "license": null,
+     "note": "verified: name + address 1233 san pablo avenue"
     }
    ],
-   "last_verified_at": null,
+   "last_verified_at": "2026-12-13T22:04:17.842026Z",
    "origin": "imported"
   },
   {
@@ -11086,12 +11164,14 @@
    "longitude": "-122.26754",
    "neighborhood": "Downtown",
    "walk_minutes_from_campus": 12,
-   "website_url": null,
+   "website_url": "https://www.littleplearnthai.com/",
    "phone": "+1-510-704-1442",
    "opening_hours": null,
-   "ordering_url": null,
+   "ordering_url": "https://order.toasttab.com/online/littleplearn",
    "menu_url": null,
-   "social": {},
+   "social": {
+    "facebook": "https://web.facebook.com/LittlePlearnThaiKitchen?_rdc=1&_rdr"
+   },
    "brand": null,
    "operating_status": "unknown",
    "external_ids": {
@@ -11104,9 +11184,16 @@
      "retrieved_at": "2026-12-13T21:27:14Z",
      "license": "ODbL-1.0 (c) OpenStreetMap contributors",
      "note": "OSM check_date=n/a"
+    },
+    {
+     "source": "domain_guess",
+     "source_url": "https://www.littleplearnthai.com/",
+     "retrieved_at": "2026-12-13T22:03:48.647777Z",
+     "license": null,
+     "note": "verified: name + phone 5107041442"
     }
    ],
-   "last_verified_at": null,
+   "last_verified_at": "2026-12-13T22:08:43.600011Z",
    "origin": "imported"
   },
   {
@@ -11848,12 +11935,14 @@
    "longitude": "-122.295708",
    "neighborhood": "University Ave",
    "walk_minutes_from_campus": 50,
-   "website_url": null,
+   "website_url": "https://www.mercado925.com/",
    "phone": null,
    "opening_hours": null,
-   "ordering_url": null,
+   "ordering_url": "https://www.yelp.com/biz/mercado-925-berkeley",
    "menu_url": null,
-   "social": {},
+   "social": {
+    "instagram": "https://www.instagram.com/mercado_925/"
+   },
    "brand": null,
    "operating_status": "unknown",
    "external_ids": {
@@ -11866,9 +11955,16 @@
      "retrieved_at": "2026-12-13T21:27:14Z",
      "license": "ODbL-1.0 (c) OpenStreetMap contributors",
      "note": "OSM check_date=2025-06-07"
+    },
+    {
+     "source": "domain_guess",
+     "source_url": "https://www.mercado925.com/",
+     "retrieved_at": "2026-12-13T22:03:48.647777Z",
+     "license": null,
+     "note": "verified: name + address 925 university avenue"
     }
    ],
-   "last_verified_at": null,
+   "last_verified_at": "2026-12-13T22:08:50.829661Z",
    "origin": "imported"
   },
   {
@@ -12353,7 +12449,7 @@
    "longitude": "-122.260226",
    "neighborhood": "Southside / Telegraph",
    "walk_minutes_from_campus": 3,
-   "website_url": null,
+   "website_url": "https://momohouseberkeley.com/",
    "phone": null,
    "opening_hours": null,
    "ordering_url": null,
@@ -12371,9 +12467,16 @@
      "retrieved_at": "2026-12-13T21:27:14Z",
      "license": "ODbL-1.0 (c) OpenStreetMap contributors",
      "note": "OSM check_date=n/a"
+    },
+    {
+     "source": "domain_guess",
+     "source_url": "https://momohouseberkeley.com/",
+     "retrieved_at": "2026-12-13T22:03:48.647777Z",
+     "license": null,
+     "note": "verified: name + address 2456 bancroft way"
     }
    ],
-   "last_verified_at": null,
+   "last_verified_at": "2026-12-13T22:04:44.471712Z",
    "origin": "imported"
   },
   {
@@ -13896,10 +13999,10 @@
    "longitude": "-122.284737",
    "neighborhood": "Solano / Thousand Oaks",
    "walk_minutes_from_campus": 50,
-   "website_url": null,
+   "website_url": "https://peacenaturalveganfood.com/",
    "phone": null,
    "opening_hours": null,
-   "ordering_url": null,
+   "ordering_url": "https://www.doordash.com/store/peace-natural-vegan-food-berkeley-31420965/",
    "menu_url": null,
    "social": {},
    "brand": null,
@@ -13914,9 +14017,16 @@
      "retrieved_at": "2026-12-13T21:27:14Z",
      "license": "ODbL-1.0 (c) OpenStreetMap contributors",
      "note": "OSM check_date=n/a"
+    },
+    {
+     "source": "domain_guess",
+     "source_url": "https://peacenaturalveganfood.com/",
+     "retrieved_at": "2026-12-13T22:03:48.647777Z",
+     "license": null,
+     "note": "verified: name + address 1593 solano avenue"
     }
    ],
-   "last_verified_at": null,
+   "last_verified_at": "2026-12-13T22:04:51.325626Z",
    "origin": "imported"
   },
   {
@@ -13931,12 +14041,17 @@
    "longitude": "-122.26834",
    "neighborhood": "North Shattuck",
    "walk_minutes_from_campus": 21,
-   "website_url": null,
+   "website_url": "https://www.peets.com/",
    "phone": "+1 510-841-0564",
    "opening_hours": "Mo-Fr 05:30-20:00; Sa-Su 06:00-20:00",
    "ordering_url": null,
-   "menu_url": null,
-   "social": {},
+   "menu_url": "https://www.peets.com/products/pumpkin-latte",
+   "social": {
+    "instagram": "http://www.instagram.com/peetscoffee",
+    "twitter": "http://www.twitter.com/PeetsCoffee",
+    "facebook": "http://www.facebook.com/peets",
+    "tiktok": "https://www.tiktok.com/@peetscoffee"
+   },
    "brand": "Peet's Coffee",
    "operating_status": "unknown",
    "external_ids": {
@@ -13950,9 +14065,16 @@
      "retrieved_at": "2026-12-13T21:27:14Z",
      "license": "ODbL-1.0 (c) OpenStreetMap contributors",
      "note": "OSM check_date=2024-10-24"
+    },
+    {
+     "source": "domain_guess",
+     "source_url": "https://www.peets.com/",
+     "retrieved_at": "2026-12-13T22:03:48.647777Z",
+     "license": null,
+     "note": "verified: name + address 2124 vine street"
     }
    ],
-   "last_verified_at": null,
+   "last_verified_at": "2026-12-13T22:08:43.793780Z",
    "origin": "imported"
   },
   {
@@ -14039,12 +14161,17 @@
    "longitude": "-122.244105",
    "neighborhood": null,
    "walk_minutes_from_campus": 29,
-   "website_url": null,
+   "website_url": "https://www.peets.com/",
    "phone": null,
    "opening_hours": "Mo-Fr 05:30-19:00; Sa 06:00-20:00; Su 06:00-19:00",
    "ordering_url": null,
-   "menu_url": null,
-   "social": {},
+   "menu_url": "https://www.peets.com/products/pumpkin-latte",
+   "social": {
+    "instagram": "http://www.instagram.com/peetscoffee",
+    "twitter": "http://www.twitter.com/PeetsCoffee",
+    "facebook": "http://www.facebook.com/peets",
+    "tiktok": "https://www.tiktok.com/@peetscoffee"
+   },
    "brand": "Peet's Coffee",
    "operating_status": "unknown",
    "external_ids": {
@@ -14058,9 +14185,16 @@
      "retrieved_at": "2026-12-13T21:27:14Z",
      "license": "ODbL-1.0 (c) OpenStreetMap contributors",
      "note": "OSM check_date=n/a"
+    },
+    {
+     "source": "domain_guess",
+     "source_url": "https://www.peets.com/",
+     "retrieved_at": "2026-12-13T22:03:48.647777Z",
+     "license": null,
+     "note": "verified: name + address 2916 domingo avenue"
     }
    ],
-   "last_verified_at": null,
+   "last_verified_at": "2026-12-13T22:08:43.793780Z",
    "origin": "imported"
   },
   {
@@ -14626,12 +14760,16 @@
    "longitude": "-122.259644",
    "neighborhood": "Southside / Telegraph",
    "walk_minutes_from_campus": 5,
-   "website_url": null,
+   "website_url": "https://plentea.net/",
    "phone": null,
    "opening_hours": null,
    "ordering_url": null,
    "menu_url": null,
-   "social": {},
+   "social": {
+    "instagram": "https://www.instagram.com/plenteaus/",
+    "facebook": "https://www.facebook.com/Plentea-1956951737849934/",
+    "twitter": "https://twitter.com/plenteaca"
+   },
    "brand": null,
    "operating_status": "unknown",
    "external_ids": {
@@ -14644,9 +14782,16 @@
      "retrieved_at": "2026-12-13T21:27:14Z",
      "license": "ODbL-1.0 (c) OpenStreetMap contributors",
      "note": "OSM check_date=2023-06-11"
+    },
+    {
+     "source": "domain_guess",
+     "source_url": "https://plentea.net/",
+     "retrieved_at": "2026-12-13T22:03:48.647777Z",
+     "license": null,
+     "note": "verified: name + address 2430 durant avenue"
     }
    ],
-   "last_verified_at": null,
+   "last_verified_at": "2026-12-13T22:02:35.660616Z",
    "origin": "imported"
   },
   {

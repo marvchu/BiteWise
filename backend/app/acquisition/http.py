@@ -27,7 +27,13 @@ from urllib.robotparser import RobotFileParser
 
 import httpx
 
-USER_AGENT = "BiteWiseBot/0.1 (+student food-price research project; respects robots.txt)"
+import os
+
+# Some sites (e.g. Wikimedia) require contact details in the User-Agent. Set
+# BITEWISE_BOT_CONTACT (a URL or email you control) to enable them; none is sent by default.
+_CONTACT = os.environ.get("BITEWISE_BOT_CONTACT", "").strip()
+USER_AGENT = ("BiteWiseBot/0.1 (+student food-price research project; respects robots.txt"
+              + (f"; contact: {_CONTACT}" if _CONTACT else "") + ")")
 RETRYABLE_STATUS = {408, 425, 429, 500, 502, 503, 504}
 CHALLENGE_MARKERS = (b"cf_chl", b"challenge-platform", b"Just a moment...", b"captcha", b"px-captcha", b"Incapsula", b"_Incapsula_")
 
@@ -283,7 +289,10 @@ class Fetcher:
                         etag=resp.headers.get("etag"),
                         last_modified=resp.headers.get("last-modified"),
                     )
-                    self._write_cache(url, result)
+                    try:
+                        self._write_cache(url, result)
+                    except OSError:
+                        pass  # cache is best-effort (Windows file locks under concurrency)
                     self._log(
                         event="fetch", url=url, final_url=result.final_url, status=resp.status_code,
                         outcome="ok", bytes=len(body), elapsed=elapsed, attempt=attempt,

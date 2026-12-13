@@ -16,3 +16,4 @@ backend/data/acquisition/cache/
 backend/data/acquisition/logs/
 backend/data/acquisition/raw/
 backend/data/acquisition/runs/
+backend/data/acquisition/export/

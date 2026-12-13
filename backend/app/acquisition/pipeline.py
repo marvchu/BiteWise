@@ -27,6 +27,7 @@ from acquisition.extract.base import ExtractionOutcome, RawItem, stable_id
 from acquisition.extract.html_menu import discover_links, extract_html, extract_jsonld, html_lines, soupify
 from acquisition.extract.offers import consolidate, detect_offers
 from acquisition.extract.pdf_menu import extract_image, extract_pdf
+from acquisition.extract.prices import sold_by_weight, url_hints
 from acquisition.http import FetchError, Fetcher, FetchResult
 from acquisition.providers import detect_site_builder, policy, provider_for_url
 
@@ -70,8 +71,9 @@ def _to_records(restaurant_id: str, source: SourceRecord, outcome: ExtractionOut
     records = []
     for raw in outcome.items:
         is_addon, is_meal = raw.classify()
-        catering = _is_catering(raw)
-        if catering:
+        hints = url_hints(source.url)
+        catering = _is_catering(raw) or hints["catering"]
+        if catering or hints["not_meal"] or sold_by_weight(f"{raw.name} {raw.evidence or ''}"):
             is_meal = False
         records.append(
             MenuItemRecord(
@@ -419,3 +421,71 @@ def _dedupe_offers(offers: list[OfferRecord]) -> list[OfferRecord]:
 
 def affordable_meals(items: list[MenuItemRecord], limit: Decimal = Decimal("10.00")) -> list[MenuItemRecord]:
     return [i for i in items if i.is_meal and not i.is_addon and i.price is not None and i.price < limit]
+
+
+# ---------------------------------------------------------------- render pass
+
+RENDER_PROVIDERS = {"wix", "weebly", "webflow", "duda", "custom", "godaddy", "wordpress", "squarespace"}
+
+
+def render_targets(sources: list[SourceRecord], restaurants_with_items: set[str]) -> dict[str, list[SourceRecord]]:
+    """Sources worth rendering, grouped by restaurant (restaurants without any items first)."""
+    targets: dict[str, list[SourceRecord]] = {}
+    for s in sources:
+        if s.restaurant_id is None or s.restaurant_id in restaurants_with_items:
+            continue
+        js = s.status == ExtractionStatus.JS_REQUIRED
+        menu_no_prices = (s.status == ExtractionStatus.NO_PRICES and s.source_type in (SourceType.HTML_MENU, SourceType.OFFICIAL_WEBSITE)
+                          and (s.provider or "custom") in RENDER_PROVIDERS)
+        if js or menu_no_prices:
+            targets.setdefault(s.restaurant_id, []).append(s)
+    return targets
+
+
+class RenderPass:
+    def __init__(self, renderer, max_links: int = 3):
+        self.renderer = renderer
+        self.max_links = max_links
+
+    def run(self, restaurant: RestaurantRecord, sources: list[SourceRecord]) -> RestaurantResult:
+        result = RestaurantResult(restaurant=restaurant)
+        queue = list(sources)
+        seen = {s.url for s in sources}
+        followed = 0
+        while queue:
+            source = queue.pop(0)
+            rendered = self.renderer.render(source.url)
+            source.last_attempted_at = _now()
+            if rendered is None:
+                source.limitations = (source.limitations or "") + " | render failed/blocked"
+                continue
+            outcome = extract_html(rendered.html)
+            source.content_hash = rendered.content_hash
+            if outcome.items and _plausible(outcome.items, MIN_ITEMS_MENU_PAGE):
+                outcome.method = f"rendered:{outcome.method}"
+                for raw in outcome.items:
+                    raw.method = f"rendered:{raw.method or outcome.method}"
+                records = _to_records(restaurant.id, source, outcome, rendered.fetched_at)
+                result.items.extend(records)
+                source.status, source.extraction_method = ExtractionStatus.SUCCESS, outcome.method
+                source.last_success_at, source.provides_prices, source.item_count = rendered.fetched_at, True, len(records)
+                if not restaurant.menu_url:
+                    restaurant.menu_url = source.url
+            lines, _ = html_lines(soupify(rendered.html))
+            result.offers.extend(detect_offers(lines, restaurant_id=restaurant.id, source_url=source.url,
+                                               source_id=source.id, observed_at=rendered.fetched_at))
+            if source.source_type == SourceType.OFFICIAL_WEBSITE and followed < self.max_links:
+                links = sorted([l for l in discover_links(rendered.html, rendered.final_url)
+                                if l.kind == "menu" and l.url not in seen and not NON_MENU_PAGE_RE.search(l.url + " " + l.text)],
+                               key=_menu_link_rank)[: self.max_links - followed]
+                for link in links:
+                    seen.add(link.url)
+                    followed += 1
+                    new = _source(restaurant.id, link.url, SourceType.HTML_MENU, provider=source.provider,
+                                  reliability=Reliability.OFFICIAL, automation=AutomationPolicy.ALLOWED,
+                                  discovered_from=source.url, refresh_interval_days=14)
+                    result.sources.append(new)
+                    queue.append(new)
+        result.items = _dedupe_records(result.items)
+        result.offers = consolidate(_dedupe_offers(result.offers))
+        return result

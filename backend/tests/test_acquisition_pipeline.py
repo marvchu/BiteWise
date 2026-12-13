@@ -214,3 +214,74 @@ def test_loader_never_touches_rows_from_other_origins(session):
     session.commit()
     load(session, [_restaurant()], [_item("Burrito", "9.50")], [])
     assert sorted(i.name for i in session.query(MenuItem).all()) == ["Burrito", "Seeded Bowl"]
+
+
+# ---------------------------------------------------------- catalog export
+
+def test_catalog_export_writes_contract_rows_and_skips_unsafe(tmp_path):
+    import json
+
+    from acquisition.catalog_export import export_catalog
+    from acquisition.contract import ExtractionStatus, OfferRecord, OfferStatus, OfferType
+    from acquisition.store import write_records
+
+    r = RestaurantRecord(id="r1", name="Fixture Cafe", category="cafe", address="1 Test St, Berkeley, CA",
+                         latitude=Decimal("37.87"), longitude=Decimal("-122.26"), origin=DataOrigin.FIXTURE)
+    s = SourceRecord(id="s1", restaurant_id="r1", url="https://fixture.example/menu",
+                     source_type=SourceType.HTML_MENU, status=ExtractionStatus.SUCCESS)
+    insecure = SourceRecord(id="s2", restaurant_id="r1", url="http://fixture.example/old",
+                            source_type=SourceType.HTML_MENU, status=ExtractionStatus.SUCCESS)
+
+    def item(id_, name, price, source="s1", **kw):
+        return MenuItemRecord(id=id_, restaurant_id="r1", name=name, price=Decimal(price), source_id=source,
+                              source_url="https://fixture.example/menu", evidence=f"{name} ${price}",
+                              extraction_method="test", extracted_at=NOW, origin=DataOrigin.FIXTURE, **kw)
+
+    items = [item("i1", "Rice Bowl", "9.50", is_meal=True), item("i2", "Party Tray", "80", is_catering=True),
+             item("i3", "Feast", "150", is_meal=False), item("i4", "Old Bowl", "8", source="s2", is_meal=True)]
+    offers = [
+        OfferRecord(id="o1", restaurant_id="r1", offer_type=OfferType.STUDENT_DISCOUNT, title="10% off with Cal ID",
+                    source_url="https://fixture.example/deals", evidence="10% off with Cal ID", observed_at=NOW,
+                    status=OfferStatus.UNVERIFIED, extraction_method="test", origin=DataOrigin.FIXTURE),
+        OfferRecord(id="o2", restaurant_id="r1", offer_type=OfferType.FIXED_PRICE, title="Finals week $5 bowl",
+                    promo_price=Decimal("5"), start_date=NOW.date(), end_date=(NOW + timedelta(days=5)).date(),
+                    source_url="https://fixture.example/deals", evidence="Finals week $5 bowl Dec 13-18",
+                    observed_at=NOW, status=OfferStatus.ACTIVE, extraction_method="test", origin=DataOrigin.FIXTURE),
+    ]
+    data = tmp_path / "data"
+    write_records(data / "restaurants.json", [r], kind="restaurants")
+    write_records(data / "sources.json", [s, insecure], kind="sources")
+    write_records(data / "menu_items.json", items, kind="menu_items")
+    write_records(data / "offers.json", offers, kind="offers")
+    write_records(data / "free_food_events.json", [], kind="free_food_events")
+
+    stats = export_catalog(data, tmp_path / "out")
+    assert stats["menu_sources"] == 1 and stats["facts"] == 1
+    assert stats["offer_rows"] == 1  # the undated student discount is not exported
+    reg = json.loads((tmp_path / "out" / "menu-s1" / "registration.json").read_text(encoding="utf-8"))
+    snap = json.loads((tmp_path / "out" / "menu-s1" / "snapshot.json").read_text(encoding="utf-8"))
+    assert reg["permitted"] is False and reg["url"].startswith("https://") and reg["interval"] >= 3600
+    assert snap["menu_items"] == [{"name": "Rice Bowl", "category": "Menu", "kind": "meal", "portion": "",
+                                   "price": "9.50", "currency": "USD", "channel": "unknown",
+                                   "required_modifiers": [], "complete": True}]
+    assert "Rice Bowl $9.50" in snap["evidence"]
+    assert not (tmp_path / "out" / "menu-s2").exists()
+
+
+def test_revalidate_drops_nutrition_rows_and_strips_leading_price():
+    from acquisition.revalidate import revalidate_items
+
+    def item(id_, name, price, evidence, source="s1"):
+        return MenuItemRecord(id=id_, restaurant_id="r1", name=name, price=Decimal(price), source_id=source,
+                              source_url="https://fixture.example/p", evidence=evidence, extraction_method="html_text",
+                              extracted_at=NOW, origin=DataOrigin.FIXTURE, is_meal=True)
+
+    items = [item("a", "Sugars (g)", "50", "Sugars (g) | 50"), item("b", "Total Fat (g)", "6", "Total Fat (g) | 6"),
+             item("c", "Protein", "9", "Protein | 9"), item("d", "Latte", "1", "Latte | 1"),
+             item("e", "Mocha", "5.25", "Mocha | $5.25"),
+             item("f", "$20 Tekka Don", "20", "$20 Tekka Don | $20", source="s2"),
+             item("g", "15% Off", "30", "15% Off $30+", source="s2")]
+    kept, changes = revalidate_items(items)
+    assert sorted(i.name for i in kept) == ["Mocha", "Tekka Don"]
+    assert changes["bare number on a nutrition-facts page"] == 4
+    assert next(i for i in kept if i.name == "Tekka Don").id != "f"
