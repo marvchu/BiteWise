@@ -60,7 +60,7 @@
 .map-destination strong { color: var(--color-text-strong); }
 .map-destination p { color: var(--color-text-muted); margin: 3px 0 0; font-size: 14px; }
 .map-key { display: inline-block; flex-shrink: 0; width: 12px; height: 12px; border: 2px solid var(--color-surface); border-radius: 50%; outline: 1px solid var(--color-border-strong); }
-.map-key-destination { background: #237a43; margin-top: 5px; }
+.map-key-destination { background: #c42e17; margin-top: 5px; }
 .map-key-origin { background: #202820; }
 .map-origin { display: flex; gap: 12px; align-items: center; margin: 0; font-size: 14px; color: var(--color-text-muted); }
 .meal-map-status:empty { display: none; }
@@ -80,7 +80,7 @@
   cursor: pointer;
   text-decoration: none;
 }
-.map-primary { background: #237a43; border: 1px solid #237a43; color: #ffffff; }
+.map-primary { background: #c42e17; border: 1px solid #c42e17; color: #ffffff; }
 .map-secondary { background: var(--color-surface); border: 1px solid var(--color-border-strong); color: var(--color-text-strong); }
 
 @media (max-width: 600px) {

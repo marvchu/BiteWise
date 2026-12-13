@@ -1,12 +1,24 @@
+import { MapPin, LocateFixed, X } from 'lucide-react'
 export function LocationSelector({ location }) {
   return (
-    <div className="location-controls">
-      <button className="location" type="button" onClick={location.requestLocation} disabled={location.isLocating}>
-        {location.isLocating ? 'Finding location…' : location.coordinates ? 'Update my location' : 'Use my location'}
+    <>
+      <button
+        className="location"
+        onClick={location.requestLocation}
+        disabled={location.isLocating}
+      >
+        {location.coordinates ? <LocateFixed /> : <MapPin />}
+        {location.isLocating
+          ? 'Locating…'
+          : location.coordinates
+            ? 'Update location'
+            : 'Use my location'}
       </button>
-      {location.coordinates ? (
-        <button className="chip" type="button" onClick={location.clearLocation}>Clear location</button>
-      ) : null}
-    </div>
+      {location.coordinates && (
+        <button aria-label="Clear location" onClick={location.clearLocation}>
+          <X />
+        </button>
+      )}
+    </>
   )
 }

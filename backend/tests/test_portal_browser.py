@@ -38,7 +38,9 @@ def test_portal(catalog, monkeypatch):
 
     @site.get("/{path:path}")
     def index(path: str):
-        return FileResponse(dist / "index.html")
+        return FileResponse(
+            dist / (path if path in {"bite.svg", "bowl.svg"} else "index.html")
+        )
 
     with socket.socket() as sock:
         sock.bind(("127.0.0.1", 0))
@@ -75,9 +77,26 @@ def test_portal(catalog, monkeypatch):
                     page.goto(root + path)
                     page.locator("h1").first.wait_for()
                     if path == "/":
-                        assert "Bowl" in page.locator("h1").first.inner_text()
+                        page.get_by_role(
+                            "heading", name="Bowl", exact=True
+                        ).first.wait_for()
+                        page.get_by_role("button", name="Filters", exact=True).click()
+                        page.get_by_label("Pickup or dine-in").select_option("pickup")
+                        page.get_by_role("button", name="Use dark theme").click()
+                        page.get_by_role("button", name="Use light theme").click()
                         page.get_by_label("All food", exact=True).select_option("snack")
-                        page.get_by_text("No meals are available yet.").wait_for()
+                        page.get_by_text("No food matches these filters").wait_for()
+                        page.get_by_role("button", name="Clear filters").first.click()
+                        page.get_by_role(
+                            "button", name="View Bowl details"
+                        ).first.click()
+                        page.get_by_role("dialog").wait_for()
+                        page.keyboard.press("Escape")
+                        page.get_by_role("searchbox").fill("Bowl")
+                        page.get_by_role("button", name="Search", exact=True).click()
+                        page.locator(".restaurant-result").wait_for()
+                        page.get_by_text("Back to all food", exact=False).click()
+                        page.locator("#featured-title").wait_for()
                     if path == "/contribute":
                         page.locator("select[name=restaurant_id]").select_option("1")
                         page.locator("textarea").fill("Synthetic menu test")

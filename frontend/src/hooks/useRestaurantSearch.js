@@ -7,7 +7,11 @@ export function useRestaurantSearch(submittedSearch, budget, coordinates, sort, 
   const [hasSearched, setHasSearched] = useState(false)
 
   useEffect(() => {
-    if (!submittedSearch) return
+    if (!submittedSearch) {
+      setIsSearching(false)
+      setHasSearched(false)
+      return
+    }
     const controller = new AbortController()
     async function search() {
       setIsSearching(true)

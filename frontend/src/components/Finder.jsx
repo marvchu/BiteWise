@@ -1,0 +1,130 @@
+import {
+  MapPin,
+  Moon,
+  Sun,
+  Search,
+  SlidersHorizontal,
+  ArrowDownUp,
+  CircleDollarSign,
+} from 'lucide-react'
+import { LocationSelector } from './LocationSelector.jsx'
+import { CatalogFilters } from './Catalog.jsx'
+import { useState } from 'react'
+
+export function Header({ isDarkMode, onToggleTheme, location }) {
+  return (
+    <header className="app-header">
+      <a className="brand" href="/">
+        <img src="/bite.svg" width="40" height="40" alt="" />
+        BiteWise
+      </a>
+      <div className="header-actions">
+        <LocationSelector location={location} />
+        <button
+          aria-label={isDarkMode ? 'Use light theme' : 'Use dark theme'}
+          onClick={onToggleTheme}
+        >
+          {isDarkMode ? <Sun /> : <Moon />}
+        </button>
+      </div>
+    </header>
+  )
+}
+
+export function SearchBar({ budget, query, isSearching, onBudgetChange, onQueryChange, onSubmit }) {
+  return (
+    <form className="search" role="search" onSubmit={onSubmit}>
+      <img className="bowl" src="/bowl.svg" alt="" />
+      <div className="search-heading">
+        <p>
+          <MapPin size={17} /> Berkeley, CA
+        </p>
+        <h1>Find your next bite.</h1>
+      </div>
+      <div className="search-row">
+        <label className="search-field">
+          <Search />
+          <input
+            type="search"
+            aria-label="Search food or restaurants"
+            placeholder="Meals or restaurants"
+            value={query}
+            onChange={(e) => onQueryChange(e.target.value)}
+          />
+        </label>
+        <label className="budget-control">
+          <CircleDollarSign />
+          <select
+            aria-label="Budget"
+            value={budget}
+            onChange={(e) => onBudgetChange(e.target.value)}
+          >
+            <option value="">Any price</option>
+            {[5, 10, 15, 20].map((amount) => (
+              <option value={amount} key={amount}>
+                Up to ${amount}
+              </option>
+            ))}
+          </select>
+        </label>
+        <button type="submit" disabled={isSearching}>
+          {isSearching ? 'Searching…' : 'Search'}
+        </button>
+      </div>
+    </form>
+  )
+}
+
+export function FilterChips({ sort, onSortChange, location, filters, setFilters }) {
+  const [expanded, setExpanded] = useState(false)
+  const more = Object.entries(filters).filter(
+    ([key, v]) => key !== 'kind' && v && (key !== 'max_miles' || location.coordinates),
+  ).length
+  return (
+    <div className="filter-area">
+      <div className="filter-strip">
+        <label className="chip">
+          <ArrowDownUp />
+          <select
+            aria-label="Sort meals"
+            value={sort}
+            onChange={(e) => onSortChange(e.target.value)}
+          >
+            <option value="price">Lowest price</option>
+            <option value="recommended">Recommended</option>
+            <option value="distance_miles" disabled={!location.coordinates}>
+              Closest
+            </option>
+          </select>
+        </label>
+        <CatalogFilters filters={filters} setFilters={setFilters} primary />
+        <button
+          className={'chip' + (more || expanded ? ' active' : '')}
+          aria-expanded={expanded}
+          onClick={() => setExpanded(!expanded)}
+        >
+          <SlidersHorizontal />
+          Filters{more ? ' (' + more + ')' : ''}
+        </button>
+        {Object.values(filters).some(Boolean) && (
+          <button className="text-action" onClick={() => setFilters({})}>
+            Clear filters
+          </button>
+        )}
+      </div>
+      {expanded && (
+        <CatalogFilters
+          filters={filters}
+          setFilters={setFilters}
+          located={Boolean(location.coordinates)}
+        />
+      )}
+      <p className="location-status" role="status">
+        {location.error ||
+          (location.coordinates
+            ? 'Walk times use an estimated route and a pace of 80 meters per minute.'
+            : '')}
+      </p>
+    </div>
+  )
+}
