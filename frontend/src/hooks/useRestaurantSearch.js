@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 
-export function useRestaurantSearch(submittedSearch, budget, coordinates, sort) {
+export function useRestaurantSearch(submittedSearch, budget, coordinates, sort, filters = '') {
   const [results, setResults] = useState([])
   const [error, setError] = useState('')
   const [isSearching, setIsSearching] = useState(false)
@@ -12,7 +12,8 @@ export function useRestaurantSearch(submittedSearch, budget, coordinates, sort) 
     async function search() {
       setIsSearching(true)
       setError('')
-      const params = new URLSearchParams({ sort })
+      const params = new URLSearchParams(filters)
+      params.set('sort',sort)
       if (submittedSearch.query) params.set('query', submittedSearch.query)
       if (budget) params.set('max_price', budget)
       if (coordinates) {
@@ -36,7 +37,7 @@ export function useRestaurantSearch(submittedSearch, budget, coordinates, sort) 
     }
     search()
     return () => controller.abort()
-  }, [submittedSearch, budget, coordinates, sort])
+  }, [submittedSearch, budget, coordinates, sort, filters])
 
   return { results, error, isSearching, hasSearched }
 }

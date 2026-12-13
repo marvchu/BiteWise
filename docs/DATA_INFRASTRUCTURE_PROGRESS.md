@@ -7,7 +7,7 @@ Branch Marvin/data-infra-verification, baseline c5a33e4. Acquisition and source-
 - [x] 5–6. Durable jobs, bounded conditional refresh and recovery.
 - [x] 7–8. History, freshness, expiration and conflict resolution.
 - [x] 9–11. Health dashboard, moderation, community and restaurant intake.
-- [ ] 12. Search and frontend integration.
+- [x] 12. Search and frontend integration.
 - [ ] 13–14. Monitoring, migration and concurrency checks, test and deployment handoff.
 
 The old API reads every item including unverified seed rows and joins the closest branch regardless of price scope. Homepage deals and events are placeholders. React uses /api proxy, location in memory and a map dialog. Preserve response keys and explicit above-budget fallback, require evidence in normal operation and isolate legacy test fixtures. No inferred protein, walking routes or availability. Use a separate database, port and volume. No live collection or paid services.
@@ -20,3 +20,5 @@ Phases 5–6. 78 tests pass. Worker verified against empty PostgreSQL. Only allo
 Phases 7–8. 81 tests pass. Latest eligible observations per source, then trust and time. Equal-priority simultaneous conflicts withheld. Fourteen-day prices and seven-day notice verification windows. Only test sessions bypass publication for pre-existing fixture tests.
 
 Phases 9–11. /ops, /contribute and /restaurant added. Approval is separate from publication. Manual review of sanitized photos, no OCR. 84 tests pass, frontend lint and build pass.
+
+Phase 12. Filters and recommended order shared by homepage, menu and restaurant routes. One result per branch. 85 tests, production build and lint passed.

@@ -1,3 +1,4 @@
+import { EvidenceLine } from './Catalog.jsx'
 import { useEffect, useRef } from 'react'
 import { useMealDetails } from '../hooks/useMealDetails.js'
 import { RestaurantMap } from './RestaurantMap.jsx'
@@ -73,6 +74,8 @@ export function MealDetailsDialog({ meal, location, onClose }) {
             {location.error ? <p>{location.error}</p> : null}
             {!location.coordinates && destination ? <p>Use your location to see where you are relative to the restaurant.</p> : null}
           </div>
+          <p>{current.channel?.replaceAll('_',' ')} {current.required_modifier_cents ? '· Includes required modifiers' : ''}</p>
+          <EvidenceLine item={current} />
           <div className="meal-dialog-actions">
             {!location.coordinates && destination ? (
               <button className="map-primary" type="button" onClick={location.requestLocation} disabled={location.isLocating}>

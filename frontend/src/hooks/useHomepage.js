@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 
-export function useHomepage(budget, coordinates, sort = 'price') {
+export function useHomepage(budget, coordinates, sort = 'price', filters = '') {
   const [data, setData] = useState(null)
   const [error, setError] = useState('')
   const [isLoading, setIsLoading] = useState(true)
@@ -13,7 +13,7 @@ export function useHomepage(budget, coordinates, sort = 'price') {
       setIsLoading(true)
       setError('')
 
-      const params = new URLSearchParams()
+      const params = new URLSearchParams(filters)
       if (budget) params.set('max_price', budget)
       params.set('sort', sort)
       if (coordinates) {
@@ -39,7 +39,7 @@ export function useHomepage(budget, coordinates, sort = 'price') {
 
     loadHomepage()
     return () => controller.abort()
-  }, [budget, coordinates, sort, requestVersion])
+  }, [budget, coordinates, sort, filters, requestVersion])
 
   return {
     data,

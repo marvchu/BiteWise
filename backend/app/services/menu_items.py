@@ -11,6 +11,7 @@ from schemas.locations import LocationSummary
 from schemas.menu_items import MenuItem, MenuItemWithMetrics
 from services.catalog import prices
 from services.distance import nearest_location
+from services.filters import filter_items, recommended
 from sqlalchemy.orm import Session, joinedload
 
 VALID_SORT_KEYS = {"calories_per_dollar", "price", "distance_miles"}
@@ -61,6 +62,7 @@ def list_menu_items(
     max_calories: Optional[float] = None,
     sort: Optional[str] = None,
     coordinates: tuple[float, float] | None = None,
+    filters=None,
 ) -> list[MenuItemWithMetrics]:
     """Fetch menu items from the database, then enrich and sort them."""
     if db.info.get("legacy_test_fixtures"):
@@ -80,10 +82,9 @@ def list_menu_items(
                 or item.calories is not None
                 and item.calories <= max_calories
             )
-            and item.channel != "delivery"
             and item.kind != "addon"
         ]
-    return sort_items(items, sort, coordinates)
+    return sort_items(filter_items(db, items, filters, coordinates), sort, coordinates)
 
 
 def _fixtures(db, max_price, min_calories, max_calories, coordinates):
@@ -110,6 +111,8 @@ def _fixtures(db, max_price, min_calories, max_calories, coordinates):
 
 
 def sort_items(items, sort, coordinates):
+    if sort == "recommended":
+        return sorted(items, key=recommended)
     if sort is not None:
         if sort not in VALID_SORT_KEYS:
             raise ValueError(

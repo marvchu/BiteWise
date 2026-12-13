@@ -1,3 +1,4 @@
+import { Announcements, CatalogFilters } from './components/Catalog.jsx'
 import { useState } from 'react'
 import './App.css'
 import { useHomepage } from './hooks/useHomepage.js'
@@ -57,7 +58,7 @@ function SearchBar({ budget, query, isSearching, onBudgetChange, onQueryChange, 
             onChange={(event) => onBudgetChange(event.target.value)}
           >
             {budgetOptions.map((amount) => (
-              <option value={amount} key={amount}>Under ${amount}</option>
+              <option value={amount} key={amount}>Up to ${amount}</option>
             ))}
             <option value="">Any price</option>
           </select>
@@ -73,7 +74,7 @@ function SearchBar({ budget, query, isSearching, onBudgetChange, onQueryChange, 
 function FilterChips({ sort, onSortChange, hasLocation }) {
   return (
     <div className="filter-strip" aria-label="Meal filters">
-      {[['price', 'Lowest price'], ['distance_miles', 'Closest']].map(([value, label]) => (
+      {[['price', 'Lowest price'], ['recommended','Recommended'], ['distance_miles', 'Closest']].map(([value, label]) => (
         <button className={`chip${sort === value ? ' active' : ''}`} type="button" key={value}
           aria-pressed={sort === value} onClick={() => onSortChange(value)}
           disabled={value === 'distance_miles' && !hasLocation}>
@@ -101,7 +102,7 @@ function RestaurantResults({ query, results, error, hasSearched, onViewDetails }
       {!error && results.length > 0 ? (
         <div className="restaurant-results-grid">
           {results.map((restaurant) => (
-            <article className="restaurant-result" key={restaurant.id}>
+            <article className="restaurant-result" key={restaurant.id + '-' + restaurant.matching_items[0].location?.id}>
               <div>
                 <h3>{restaurant.name}</h3>
                 {restaurant.address ? <p>{restaurant.address}</p> : null}
@@ -149,10 +150,10 @@ function FeaturedMeal({ meal, budget, sort, onViewDetails }) {
         ) : null}
         <div className="featured-title-row">
           <h1 id="featured-title">{meal.name}</h1>
-          <span className="featured-reason">{sort === 'distance_miles' && meal.distance_miles != null && !(budget && meal.price > Number(budget)) ? 'Closest' : 'Best price'}</span>
+          <span className="featured-reason">{sort === 'distance_miles' && meal.distance_miles != null && !(budget && meal.price > Number(budget)) ? 'Closest' : sort==='recommended' ? 'Recommended' : 'Best price'}</span>
         </div>
         <p className="featured-meta">
-          {meal.restaurant_name}
+          {meal.restaurant_name} · {meal.kind} · {meal.channel?.replaceAll('_',' ')}
         </p>
         <Distance miles={meal.distance_miles} />
         <div className="featured-metrics" aria-label="Featured meal metrics">
@@ -164,8 +165,8 @@ function FeaturedMeal({ meal, budget, sort, onViewDetails }) {
         </div>
       </div>
       <div className="featured-action">
-        <span className="featured-price">{formatPrice(meal.price)}</span>
-        <span className="featured-price-label">total price</span>
+        <span className="featured-price">{meal.price_max ? 'From ' : ''}{formatPrice(meal.price)}</span>
+        <span className="featured-price-label">listed price</span>
         <button type="button" data-meal-detail={meal.id} onClick={() => onViewDetails(meal)}>View details</button>
       </div>
     </section>
@@ -193,11 +194,11 @@ function MealCard({ meal, reason, onViewDetails }) {
         <div className="meal-identity">
           <h3>{meal.name}</h3>
           <p>
-            {meal.restaurant_name}
+            {meal.restaurant_name} · {meal.kind} · {meal.channel?.replaceAll('_',' ')}
           </p>
           <Distance miles={meal.distance_miles} />
         </div>
-        <strong className="meal-price">{formatPrice(meal.price)}</strong>
+        <strong className="meal-price">{meal.price_max ? 'From ' : ''}{formatPrice(meal.price)}</strong>
       </div>
       <div className="meal-support">
         {badge ? <span className="badge subtle">{badge}</span> : null}
@@ -253,16 +254,18 @@ function App() {
   const [budget, setBudget] = useState('')
   const location = useLocation()
   const [selectedSort, setSelectedSort] = useState('price')
-  const sort = location.coordinates ? selectedSort : 'price'
+  const sort = !location.coordinates && selectedSort === 'distance_miles' ? 'price' : selectedSort
+  const [filters,setFilters] = useState({})
+  const params = new URLSearchParams(Object.entries(filters).filter(([k,v])=>v && (k!=='max_miles'||location.coordinates))).toString()
   const [submittedSearch, setSubmittedSearch] = useState(null)
   const { results: searchResults, error: searchError, isSearching, hasSearched } =
-    useRestaurantSearch(submittedSearch, budget, location.coordinates, sort)
+    useRestaurantSearch(submittedSearch, budget, location.coordinates, sort, params)
   const {
     data: homepageData,
     error: homepageError,
     isLoading: isHomepageLoading,
     retry: retryHomepage,
-  } = useHomepage(budget, location.coordinates, sort)
+  } = useHomepage(budget, location.coordinates, sort, params)
 
   function handleSearch(event) {
     event.preventDefault()
@@ -288,6 +291,7 @@ function App() {
             onSubmit={handleSearch}
           />
           <FilterChips sort={sort} onSortChange={setSelectedSort} hasLocation={Boolean(location.coordinates)} />
+          <CatalogFilters filters={filters} setFilters={setFilters} located={Boolean(location.coordinates)} />
           <p className="location-status" role="status">
             {location.error || (location.isLocating ? 'Waiting for your browser location…' : location.coordinates
               ? 'Walking estimates use 1.3× straight-line distance and a pace of 80 meters per minute. Actual routes and times may vary.'
@@ -319,11 +323,13 @@ function App() {
         {homepageData && !homepageError ? (
           <>
             <MealSection
-              title={budget ? `Meals under $${budget}` : 'Meals'}
+              title={budget ? `Meals up to $${budget}` : 'Meals'}
               meals={homepageData.meals_under_budget}
-              reason={budget ? `Under $${budget}` : null}
+              reason={budget ? `Up to $${budget}` : null}
               onViewDetails={setSelectedMeal}
             />
+            <Announcements title="Active specials" records={homepageData.active_deals} />
+            <Announcements title="Free food today" records={homepageData.free_food_today} />
             <MealSection
               title="Best calories per dollar"
               meals={homepageData.best_calories_per_dollar}

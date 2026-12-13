@@ -291,3 +291,27 @@ def test_student(catalog, api):
     for _ in range(8):
         assert api.post("/contributions", json=data).status_code == 409
     assert api.post("/contributions", json=data).status_code == 429
+
+
+def test_filter_search(catalog, api):
+    db = catalog
+    s = register(db, spec(place=dict(spec()["place"], cuisine="Thai")))
+    ingest(db, s.id, snapshot())
+    db.commit()
+    for endpoint in ("/menu-items", "/restaurants", "/homepage"):
+        result = api.get(
+            endpoint
+            + "?kind=meal&cuisine=thai&max_miles=1&latitude=37&longitude=-122&sort=recommended"
+        )
+        assert result.status_code == 200 and result.json()
+        result = api.get(endpoint + "?kind=snack").json()
+        assert not (result["featured"] if endpoint == "/homepage" else result)
+    assert api.get("/menu-items?max_miles=1").status_code == 422
+    for q in (
+        "open_now=true",
+        "special=student_discount",
+        "channel=delivery",
+        "reliability=community",
+    ):
+        assert not api.get("/menu-items?" + q).json()
+    assert api.get("/free-food").json() == []

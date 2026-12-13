@@ -16,47 +16,40 @@ def search_restaurants(
     max_price: Optional[float] = None,
     coordinates: tuple[float, float] | None = None,
     sort: str = "price",
+    filters=None,
 ) -> list[RestaurantSearchResult]:
     """Return restaurants with menu items matching the food query and budget."""
     normalized_query = query.strip().casefold() if query else None
     eligible_items = list_menu_items(
-        db, max_price=max_price, sort="price", coordinates=coordinates
+        db, max_price=max_price, sort=sort, coordinates=coordinates, filters=filters
     )
     results: list[RestaurantSearchResult] = []
 
-    for restaurant in db.query(RestaurantModel).all():
-        matching_items = [
-            item
-            for item in eligible_items
-            if item.restaurant_id == restaurant.id
-            and (
-                normalized_query is None
-                or normalized_query in item.name.casefold()
-                or (
-                    item.category is not None
-                    and normalized_query in item.category.casefold()
-                )
-            )
-        ]
-        if not matching_items:
+    groups = {}
+    for item in eligible_items:
+        if normalized_query and not any(
+            normalized_query in (value or "").casefold()
+            for value in (item.name, item.category, item.restaurant_name, item.cuisine)
+        ):
             continue
-
-        closest = min(
-            matching_items,
-            key=lambda i: (i.distance_miles is None, i.distance_miles or 0),
-        )
-        location, distance = closest.location, closest.distance_miles
+        branch = item.location.id if item.location else None
+        groups.setdefault((item.restaurant_id, branch), []).append(item)
+    for matching_items in groups.values():
+        first = matching_items[0]
+        location, distance = first.location, first.distance_miles
         results.append(
             RestaurantSearchResult(
-                id=restaurant.id,
-                name=restaurant.name,
+                id=first.restaurant_id,
+                name=first.restaurant_name,
                 address=location.address if location else None,
                 distance_miles=distance,
                 matching_items=matching_items,
-                lowest_matching_price=matching_items[0].price,
+                lowest_matching_price=min(i.price for i in matching_items),
             )
         )
 
+    if sort == "recommended":
+        return results
     if sort == "distance_miles":
         return sorted(
             results,
