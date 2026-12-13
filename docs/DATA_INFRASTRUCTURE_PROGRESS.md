@@ -24,3 +24,5 @@ Phases 9–11. /ops, /contribute and /restaurant added. Approval is separate fro
 Phase 12. Filters and recommended order shared by homepage, menu and restaurant routes. One result per branch. 85 tests, production build and lint passed.
 
 Phases 13–14. Revision 20261213_0005 stores attempt outcomes, timings and bytes. Metadata refresh now opens review tasks. Ownership approval requires a callback challenge. 94 tests passed with PostgreSQL and Chrome enabled. No external sources polled. See DATA_INFRASTRUCTURE_HANDOFF.md for deployment and limitations.
+
+Final verification. 97 tests pass including separate branches, source trends, submission privacy, conflicts, attempts, migration round trips, concurrent claims and Chrome. Added schema export, dry runs and a pending submission cap. The isolated database contains zero production or synthetic listings after tests.

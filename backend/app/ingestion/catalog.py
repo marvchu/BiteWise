@@ -266,6 +266,7 @@ def register(db, data):
 class Fact(Contract):
     name: Name
     category: Name = Field(max_length=100)
+    description: str | None = Field(None, max_length=2000)
     kind: Literal["meal", "snack", "side", "beverage", "addon", "unknown"]
     portion: str = Field("", max_length=255)
     price: str
@@ -326,6 +327,8 @@ def status(source):
 
 def record_price(db, s, e, row, b, location):
     f = Fact.model_validate(row)
+    if len(norm(f.category)) > 100:
+        raise ValueError("category too long")
     if not b or s.topic != "menu" or f.channel != s.channel or f.channel == "unknown":
         raise ValueError("price scope mismatch")
     base = money(f.price)
@@ -528,6 +531,17 @@ def ingest(db, source_id, payload, method="structured"):
         sub = db.get(Submission, s.submission_id)
         if sub.status != "approved" or observed != sub.details["observed"]:
             raise ValueError("submission observation mismatch")
+    if s.topic == "menu" and "locations" in payload:
+        locations = payload["locations"]
+        if (
+            not isinstance(locations, list)
+            or len(locations) != 1
+            or not isinstance(locations[0], dict)
+            or not isinstance(locations[0].get("address"), str)
+            or not isinstance(payload.get("address"), str)
+            or norm(locations[0]["address"]) != norm(payload["address"])
+        ):
+            raise ValueError("split legacy snapshots by verified branch")
     rows = payload.get(
         {"menu": "menu_items", "metadata": "metadata"}.get(s.topic, "offers")
     )
@@ -548,7 +562,9 @@ def ingest(db, source_id, payload, method="structured"):
     b = db.get(Branch, s.branch_id) if s.branch_id else None
     location = db.get(Location, b.location_id) if b else None
     if b and (
-        norm(payload.get("restaurant", ""))
+        not isinstance(payload.get("restaurant"), str)
+        or not isinstance(payload.get("address"), str)
+        or norm(payload.get("restaurant", ""))
         != norm(db.get(Restaurant, location.restaurant_id).name)
         or norm(payload.get("address", "")) != norm(location.address)
     ):

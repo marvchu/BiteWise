@@ -155,8 +155,9 @@ def test_jobs(catalog):
     token = claim(db, t + 3600)
     assert token[1] == 2
     assert claim(db, t + 3800) is None
-    token = claim(db, t + 7500)
-    finish(db, token, dict(error="timeout"), t + 7501, 10)
+    assert claim(db, t + 7500) is None
+    token = claim(db, t + 11000)
+    finish(db, token, dict(error="timeout"), t + 11001, 10)
     db.flush()
     assert not s.permitted and db.get(Job, token[0]).state == "failed"
 
@@ -466,3 +467,61 @@ def test_conditional_fetch(monkeypatch):
     assert fetch(dict(job, digest="changed"))["error"] == "extraction failed"
     response.status = 403
     assert fetch(job)["stop"]
+
+
+def test_legacy_scope_and_no_cross_branch_leak(catalog, api):
+    db = catalog
+    s = register(db, spec())
+    p = dict(snapshot(description="Verified item"), locations=[{"address": "1 Main"}])
+    ingest(db, s.id, p)
+    other = register(
+        db,
+        spec(
+            external_id="2",
+            place=dict(
+                spec()["place"], restaurant_id=1, address="20 Main", latitude=38
+            ),
+        ),
+    )
+    with pytest.raises(ValueError):
+        ingest(db, other.id, dict(p, address="20 Main"))
+    ingest(db, other.id, dict(snapshot(price="12"), address="20 Main"))
+    db.commit()
+    results = api.get("/restaurants?latitude=38&longitude=-122&max_price=10").json()
+    assert (
+        len(results) == 1
+        and results[0]["address"] == "1 Main"
+        and results[0]["distance_miles"] > 60
+    )
+    assert len(api.get("/restaurants").json()) == 2
+
+
+def test_same_source_price_trends(catalog):
+    from services.health import report
+
+    db = catalog
+    s = register(db, spec())
+    ingest(db, s.id, snapshot())
+    ingest(db, s.id, dict(snapshot(price="6"), observed=now() - 10))
+    result = report(db)
+    assert result["metrics"]["recent_decreases"] == 1
+    assert result["price_trends"][0]["delta_cents"] == -295
+    assert history(db, 1)[0]["always_under_ten"]
+
+
+def test_unavailable_and_incomplete_evidence(catalog):
+    s = register(catalog, spec())
+    for invalid in (None, "", "  "):
+        with pytest.raises(ValueError):
+            ingest(catalog, s.id, dict(snapshot(), evidence=invalid))
+    with pytest.raises(ValueError):
+        register(catalog, spec(url=""))
+    with pytest.raises(ValueError):
+        register(catalog, spec(kind="third_party"))
+    with pytest.raises(ValueError):
+        register(catalog, spec(url="https://user:pass@example.org/menu"))
+    p = snapshot()
+    p["menu_items"].append(snapshot(price="12")["menu_items"][0])
+    ingest(catalog, s.id, p)
+    assert not list(prices(catalog))
+    assert catalog.query(Observation).one().status == "conflicting"

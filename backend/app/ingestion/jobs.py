@@ -50,7 +50,7 @@ def fail(s, j, at, error, stop=False):
     else:
         j.state = "retry"
         j.lease = None
-        j.ready = at + max(s.throttle, 300 * 2 ** (j.attempts - 1))
+        j.ready = at + max(s.throttle, 300) * 2 ** (j.attempts - 1)
 
 
 def end_attempt(db, j, at):

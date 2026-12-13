@@ -112,6 +112,8 @@ def create(db, body):
         ) from exc
     photo = clean_photo(c.photo)
     lock(db)
+    if db.query(Submission.id).filter_by(status="pending").count() >= 500:
+        raise HTTPException(503, "Review queue full")
     if c.restaurant_id is not None and not db.get(Restaurant, c.restaurant_id):
         raise HTTPException(422, "Unknown restaurant")
     if not c.restaurant_id and not c.suggestion and c.kind != "event":

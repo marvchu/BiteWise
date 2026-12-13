@@ -99,15 +99,18 @@ def prices(db, coordinates=None, item_id=None, at=None):
         o, e, s, v, b, location, r, i = choices[0]
         if o.status not in VISIBLE:
             continue
-        conflict = any(
-            other.status not in VISIBLE
-            or other.cents + other.required_cents != o.cents + o.required_cents
-            for other, *_ in choices[1:]
-        )
-        if conflict and any(
+        disagreements = [
+            row
+            for row in choices[1:]
+            if row[0].status not in VISIBLE
+            or row[0].cents + row[0].required_cents != o.cents + o.required_cents
+            or row[0].maximum != o.maximum
+        ]
+        conflict = bool(disagreements)
+        if any(
             TRUST[x[2].reliability] == TRUST[s.reliability]
             and x[1].observed == e.observed
-            for x in choices[1:]
+            for x in disagreements
         ):
             continue
         _, distance = nearest_location([location], coordinates)
