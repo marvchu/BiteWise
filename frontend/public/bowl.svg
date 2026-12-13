@@ -1,21 +1,21 @@
 <svg viewBox="0 0 320 220" xmlns="http://www.w3.org/2000/svg">
-<g fill="none" stroke="#281b18" stroke-width="4" stroke-linejoin="round" stroke-linecap="round">
-<ellipse cx="156" cy="201" rx="82" ry="7" fill="#281b18" stroke="none"/>
+<g fill="none" stroke="#051b4d" stroke-width="4" stroke-linejoin="round" stroke-linecap="round">
+<ellipse cx="156" cy="201" rx="82" ry="7" fill="#051b4d" stroke="none"/>
 <g transform="rotate(-7 157 119)">
 <path fill="#fff3d8" d="M184 105 280 14q8-5 10 5l-101 91zM191 108l109-65q9-2 7 8l-112 62z"/>
 <path fill="#fff3d8" d="M59 113Q42 99 51 85q7-10 15-7-4-19 12-19t20 17q20-8 25 15l1 27Z"/>
 <path d="m70 89 18 20M84 81l8 22"/>
-<path fill="#ffc24d" d="M78 117q3-33 36-35 32-3 37-34l38 5q-3 27-16 43 41-25 63 25z"/>
+<path fill="#FDB515" d="M78 117q3-33 36-35 32-3 37-34l38 5q-3 27-16 43 41-25 63 25z"/>
 <path d="M107 111c9-22 44-9 54-57m-37 61c12-17 37-17 47-59m-29 58c24-19 34-23 39-59m-12 58q20-20 37-14m-17 16 18-8"/>
 <path fill="#fff3d8" d="M100 49 258 16q10 1 6 10L101 55zM98 52l158-5q9 4 2 10L98 58z"/>
-<path d="M146 57q2-17 10-12m1 12q2-17 10-14m1 14q2-19 10-16m1 16q2-20 10-18" stroke="#281b18" stroke-width="10"/>
-<path d="M146 57q2-17 10-12m1 12q2-17 10-14m1 14q2-19 10-16m1 16q2-20 10-18" stroke="#ffc24d" stroke-width="4"/>
+<path d="M146 57q2-17 10-12m1 12q2-17 10-14m1 14q2-19 10-16m1 16q2-20 10-18" stroke="#051b4d" stroke-width="10"/>
+<path d="M146 57q2-17 10-12m1 12q2-17 10-14m1 14q2-19 10-16m1 16q2-20 10-18" stroke="#FDB515" stroke-width="4"/>
 <ellipse cx="214" cy="94" rx="27" ry="32" transform="rotate(30 214 94)" fill="#fffaf0"/>
-<circle cx="215" cy="95" r="14" fill="#ffc24d"/>
+<circle cx="215" cy="95" r="14" fill="#FDB515"/>
 <path d="M113 177v15q42 11 76 0v-15Z" fill="#fff3d8"/>
 <path fill="#fff3d8" d="M43 111q19 78 108 78 88 0 108-78Z"/>
 <rect x="36" y="105" width="230" height="14" rx="7" fill="#fff3d8"/>
-<g fill="#281b18" stroke="none"><ellipse cx="118" cy="142" rx="5" ry="9"/><ellipse cx="180" cy="142" rx="5" ry="9"/></g>
+<g fill="#051b4d" stroke="none"><ellipse cx="118" cy="142" rx="5" ry="9"/><ellipse cx="180" cy="142" rx="5" ry="9"/></g>
 <path d="M132 150q17 24 34 0"/>
 <path d="M96 149h9m88 0h9" stroke="#f74427" stroke-width="7"/>
 </g>

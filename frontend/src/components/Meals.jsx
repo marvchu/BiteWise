@@ -1,3 +1,4 @@
+import { Rail } from './Browse.jsx'
 import { ArrowUpRight, Sparkles, Utensils } from 'lucide-react'
 import { Distance } from './Distance.jsx'
 function formatPrice(price) {
@@ -14,7 +15,7 @@ export function RestaurantResults({ query, results, error, hasSearched, onViewDe
     <section className="search-results" aria-labelledby="search-results-title">
       <div className="section-heading">
         <h2 id="search-results-title">
-          {query ? `Restaurants with “${query}”` : 'Restaurants within your budget'}
+          {query ? `Restaurants with “${query}”` : 'Restaurants in Berkeley'}
         </h2>
       </div>
       {error ? (
@@ -153,25 +154,22 @@ export function FeaturedMeal({ meal, budget, sort, onViewDetails }) {
 export function MealSection({ title, meals, reason, onViewDetails }) {
   if (!meals.length) return null
   return (
-    <section className="meal-section">
-      <h2>{title}</h2>
-      <div className="meal-grid">
-        {meals.map((meal) => (
-          <article className="meal-card" key={meal.id}>
-            <div className="meal-top">
-              <h3>{meal.name}</h3>
-              <Price meal={meal} />
-            </div>
-            <MealInfo meal={meal} />
-            <Nutrition meal={meal} />
-            <div className="meal-bottom">
-              <span>{reason || 'Calorie value'}</span>
-              <Details meal={meal} onViewDetails={onViewDetails} />
-            </div>
-          </article>
-        ))}
-      </div>
-    </section>
+    <Rail title={title}>
+      {meals.map((meal) => (
+        <article className="meal-card" key={meal.id}>
+          <div className="meal-top">
+            <h3>{meal.name}</h3>
+            <Price meal={meal} />
+          </div>
+          <MealInfo meal={meal} />
+          <Nutrition meal={meal} />
+          <div className="meal-bottom">
+            <span>{reason}</span>
+            <Details meal={meal} onViewDetails={onViewDetails} />
+          </div>
+        </article>
+      ))}
+    </Rail>
   )
 }
 
@@ -190,5 +188,30 @@ export function EmptyMeals({ filtered, onClear }) {
         </p>
       )}
     </div>
+  )
+}
+
+export function ValueRanking({ meals, onViewDetails }) {
+  if (!meals.length) return null
+  return (
+    <section className="value-ranking">
+      <h2>Best calories per dollar</h2>
+      <ol>
+        {meals.map((meal, i) => (
+          <li key={meal.id}>
+            <button onClick={() => onViewDetails(meal)} data-meal-detail={meal.id}>
+              <span className="rank">{i + 1}</span>
+              <span className="rank-name">
+                {meal.name}
+                <small>{meal.restaurant_name}</small>
+              </span>
+              <span className="rank-metric">
+                {meal.calories_per_dollar} cal/$<small>{formatPrice(meal.price)}</small>
+              </span>
+            </button>
+          </li>
+        ))}
+      </ol>
+    </section>
   )
 }

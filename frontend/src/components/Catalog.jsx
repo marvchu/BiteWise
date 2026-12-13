@@ -1,3 +1,4 @@
+import { Rail } from './Browse.jsx'
 import { useEffect, useState } from 'react'
 
 const options = {
@@ -112,7 +113,7 @@ export function EvidenceLine({ item }) {
   )
 }
 
-export function Announcements({ title, records }) {
+export function Announcements({ title, records, empty }) {
   const [time, setTime] = useState(Date.now)
   useEffect(() => {
     const timer = setInterval(() => setTime(Date.now()), 15000)
@@ -121,10 +122,17 @@ export function Announcements({ title, records }) {
   const visible = records.filter(
     (r) => Date.parse(r.ends_at) > time && Date.parse(r.last_checked) + 7 * 86400000 > time,
   )
-  if (!visible.length) return null
+  if (!visible.length)
+    return empty ? (
+      <div className="empty-state">
+        <h2>{empty}</h2>
+        <p>
+          <a href="/contribute">Share a food tip</a>
+        </p>
+      </div>
+    ) : null
   return (
-    <section className="meal-section">
-      <h2>{title}</h2>
+    <Rail title={title}>
       {visible.map((r) => (
         <article className="notice-row" key={r.id}>
           <h3>
@@ -141,6 +149,6 @@ export function Announcements({ title, records }) {
           <EvidenceLine item={r} />
         </article>
       ))}
-    </section>
+    </Rail>
   )
 }

@@ -1,3 +1,4 @@
+import { Navigation } from './Browse.jsx'
 import {
   MapPin,
   Moon,
@@ -11,13 +12,14 @@ import { LocationSelector } from './LocationSelector.jsx'
 import { CatalogFilters } from './Catalog.jsx'
 import { useState } from 'react'
 
-export function Header({ isDarkMode, onToggleTheme, location }) {
+export function Header({ isDarkMode, onToggleTheme, location, page, navigate }) {
   return (
     <header className="app-header">
       <a className="brand" href="/">
         <img src="/bite.svg" width="40" height="40" alt="" />
         BiteWise
       </a>
+      <Navigation page={page} navigate={navigate} />
       <div className="header-actions">
         <LocationSelector location={location} />
         <button
@@ -39,7 +41,9 @@ export function SearchBar({ budget, query, isSearching, onBudgetChange, onQueryC
         <p>
           <MapPin size={17} /> Berkeley, CA
         </p>
-        <h1>Find your next bite.</h1>
+        <h1>
+          Find your next <em>bite.</em>
+        </h1>
       </div>
       <div className="search-row">
         <label className="search-field">

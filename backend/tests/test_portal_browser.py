@@ -97,6 +97,25 @@ def test_portal(catalog, monkeypatch):
                         page.locator(".restaurant-result").wait_for()
                         page.get_by_text("Back to all food", exact=False).click()
                         page.locator("#featured-title").wait_for()
+                        for tab, empty in [
+                            ("Deals", "No active deals right now"),
+                            ("Free food", "No verified events today"),
+                        ]:
+                            page.get_by_role("button", name=tab, exact=True).click()
+                            page.get_by_text(empty).wait_for()
+                        page.get_by_role(
+                            "button", name="Restaurants", exact=True
+                        ).click()
+                        page.locator(".restaurant-result").wait_for()
+                        page.get_by_role("button", name="Bowls", exact=True).click()
+                        assert page.get_by_role("searchbox").input_value() == "bowl"
+                        page.get_by_role("button", name="Discover", exact=True).click()
+                        page.set_viewport_size({"width": 1280, "height": 900})
+                        page.get_by_role("button", name="Next Food categories").click()
+                        page.wait_for_function(
+                            "document.querySelector('.shortcuts .rail').scrollLeft>10"
+                        )
+                        page.set_viewport_size({"width": 375, "height": 812})
                     if path == "/contribute":
                         page.locator("select[name=restaurant_id]").select_option("1")
                         page.locator("textarea").fill("Synthetic menu test")
