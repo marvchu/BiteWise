@@ -11,8 +11,8 @@ import { Header, SearchBar, FilterChips } from './components/Finder.jsx'
 import {
   RestaurantResults,
   ValueRanking,
-  FeaturedMeal,
-  MealSection,
+  Discovery,
+  Skeleton,
   EmptyMeals,
 } from './components/Meals.jsx'
 
@@ -20,7 +20,9 @@ function App() {
   const [page, setPage] = useState('Discover')
   const browsing = page === 'Discover' || page === 'Restaurants'
   const [selectedMeal, setSelectedMeal] = useState(null)
-  const [isDarkMode, setIsDarkMode] = useState(false)
+  const [isDarkMode, setIsDarkMode] = useState(
+    () => localStorage.getItem('bitewise-theme') === 'dark',
+  )
   const [query, setQuery] = useState('')
   const [budget, setBudget] = useState('')
   const location = useLocation()
@@ -71,9 +73,13 @@ function App() {
           page={page}
           navigate={navigate}
           isDarkMode={isDarkMode}
-          onToggleTheme={() => setIsDarkMode((current) => !current)}
+          onToggleTheme={() => {
+            setIsDarkMode(!isDarkMode)
+            localStorage.setItem('bitewise-theme', isDarkMode ? 'light' : 'dark')
+          }}
           location={location}
         />
+        {location.error && <p role="status">{location.error}</p>}
         <section className="hero-panel">
           {browsing ? (
             <>
@@ -100,11 +106,9 @@ function App() {
               <h1>{page === 'Deals' ? 'Deals & specials' : 'Free food today'}</h1>
             </div>
           )}
-          {!submittedSearch && isHomepageLoading ? (
-            <div className="empty-state" role="status">
-              Loading recommendations...
-            </div>
-          ) : null}
+          {((!submittedSearch && isHomepageLoading) || (submittedSearch && isSearching)) && (
+            <Skeleton />
+          )}
           {!submittedSearch && homepageError ? (
             <div className="empty-state" role="alert">
               <p>{homepageError}</p>
@@ -114,15 +118,18 @@ function App() {
             </div>
           ) : null}
           {page === 'Discover' && !isHomepageLoading && !homepageError && homepageData?.featured ? (
-            <div className={ranked.length ? 'highlights' : ''}>
-              <FeaturedMeal
-                meal={homepageData.featured}
+            <>
+              <Discovery
+                data={homepageData}
                 budget={budget}
                 sort={sort}
                 onViewDetails={setSelectedMeal}
               />
+              <button className="browse-all" onClick={() => navigate('Restaurants')}>
+                Browse all restaurants →
+              </button>
               <ValueRanking meals={ranked} onViewDetails={setSelectedMeal} />
-            </div>
+            </>
           ) : null}
           {page === 'Discover' &&
           !isHomepageLoading &&
@@ -140,6 +147,12 @@ function App() {
               query={submittedSearch?.query || ''}
               results={searchResults}
               error={searchError}
+              retry={() => search(submittedSearch.query)}
+              reset={() => {
+                setBudget('')
+                setFilters({})
+                search('')
+              }}
               hasSearched={hasSearched && !isSearching}
               onViewDetails={setSelectedMeal}
             />
@@ -161,15 +174,14 @@ function App() {
         )}
         {page === 'Discover' && !isHomepageLoading && homepageData && !homepageError ? (
           <>
-            <MealSection
-              title={budget ? `More up to $${budget}` : 'More around Berkeley'}
-              meals={homepageData.meals_under_budget.filter(
-                (m) => m.id !== homepageData.featured?.id,
-              )}
-              reason={budget ? `Up to $${budget}` : 'Local pick'}
-              onViewDetails={setSelectedMeal}
+            <Announcements
+              title="Student discounts"
+              records={homepageData.active_deals.filter((r) => r.deal_type === 'student_discount')}
             />
-            <Announcements title="Active specials" records={homepageData.active_deals} />
+            <Announcements
+              title="Active specials"
+              records={homepageData.active_deals.filter((r) => r.deal_type !== 'student_discount')}
+            />
             <Announcements title="Free food today" records={homepageData.free_food_today} />
           </>
         ) : null}

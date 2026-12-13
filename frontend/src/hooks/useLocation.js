@@ -10,7 +10,7 @@ export function useLocation() {
     const id = ++requestId.current
     setError('')
     if (!window.isSecureContext || !navigator.geolocation) {
-      setError('Location needs a supported browser on HTTPS or localhost.')
+      setError('Location is unavailable here. You can still browse Berkeley.')
       return
     }
     setIsLocating(true)
@@ -22,11 +22,13 @@ export function useLocation() {
       },
       (failure) => {
         if (id !== requestId.current) return
-        setError(failure.code === 1
-          ? 'Location access is blocked. Allow it in your browser’s site settings to see distances.'
-          : failure.code === 3
-            ? 'Finding your location timed out. Try again.'
-            : 'Your location is unavailable. Check location services and try again.')
+        setError(
+          failure.code === 1
+            ? 'Location access is blocked. Allow it in your browser’s site settings to see distances.'
+            : failure.code === 3
+              ? 'Finding your location timed out. Try again.'
+              : 'Your location is unavailable. Check location services and try again.',
+        )
         setIsLocating(false)
       },
       { enableHighAccuracy: false, timeout: 10000, maximumAge: 60000 },

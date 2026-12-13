@@ -1,5 +1,6 @@
 import { Rail } from './Browse.jsx'
-import { ArrowUpRight, Sparkles, Utensils } from 'lucide-react'
+import { MealArt } from './MealArt.jsx'
+import { ArrowUpRight, Utensils, CalendarCheck, Store } from 'lucide-react'
 import { Distance } from './Distance.jsx'
 function formatPrice(price) {
   return new Intl.NumberFormat('en-US', {
@@ -8,7 +9,15 @@ function formatPrice(price) {
   }).format(price)
 }
 
-export function RestaurantResults({ query, results, error, hasSearched, onViewDetails }) {
+export function RestaurantResults({
+  query,
+  results,
+  error,
+  retry,
+  reset,
+  hasSearched,
+  onViewDetails,
+}) {
   if (!hasSearched) return null
 
   return (
@@ -20,11 +29,16 @@ export function RestaurantResults({ query, results, error, hasSearched, onViewDe
       </div>
       {error ? (
         <div className="empty-state" role="alert">
-          {error}
+          {error} <button onClick={retry}>Try again</button>
         </div>
       ) : null}
       {!error && results.length === 0 ? (
-        <div className="empty-state">No restaurants have a matching meal within this budget.</div>
+        <div className="empty-state">
+          <Utensils />
+          <h3>No matches in Berkeley</h3>
+          <p>Try a different dish or widen your budget.</p>
+          <button onClick={reset}>Show all restaurants</button>
+        </div>
       ) : null}
       {!error && results.length > 0 ? (
         <div className="restaurant-results-grid">
@@ -34,7 +48,9 @@ export function RestaurantResults({ query, results, error, hasSearched, onViewDe
               key={restaurant.id + '-' + restaurant.matching_items[0].location?.id}
             >
               <div>
-                <h3>{restaurant.name}</h3>
+                <h3>
+                  <Store /> {restaurant.name}
+                </h3>
                 {restaurant.address ? <p>{restaurant.address}</p> : null}
                 <Distance miles={restaurant.distance_miles} />
               </div>
@@ -81,7 +97,7 @@ function MealInfo({ meal }) {
           .join(' · ')}
       </p>
       <Distance miles={meal.distance_miles} />
-      {meal.restrictions && <p>{meal.restrictions}</p>}
+      {meal.open_now != null && <p>{meal.open_now ? 'Open now' : 'Closed now'}</p>}
       {meal.conflicting_sources && <p>Prices vary by source</p>}
     </div>
   )
@@ -126,55 +142,140 @@ function Details({ meal, onViewDetails }) {
   )
 }
 
-export function FeaturedMeal({ meal, budget, sort, onViewDetails }) {
-  const over = budget && meal.price > Number(budget)
-  const reason = over
-    ? 'Lowest price above budget'
+export function Skeleton() {
+  return (
+    <div className="skeleton" role="status" aria-label="Loading meals">
+      {[0, 1, 2, 3].map((i) => (
+        <div key={i} />
+      ))}
+    </div>
+  )
+}
+
+function MealCard({ meal, featured, onViewDetails }) {
+  const checked = meal.last_checked && new Date(meal.last_checked)
+  return (
+    <article className="meal-card">
+      <div className="meal-art">
+        <MealArt meal={meal} />
+        {featured && <span className="badge">{featured}</span>}
+      </div>
+      <div className="meal-copy">
+        <div className="meal-top">
+          <h3 title={meal.name} id={featured ? 'featured-title' : undefined}>
+            {meal.name}
+          </h3>
+          <Price meal={meal} />
+        </div>
+        <MealInfo meal={meal} />
+        <Nutrition meal={meal} />
+      </div>
+      <div className="meal-bottom">
+        <span title={meal.restrictions || undefined}>
+          {checked && <CalendarCheck />}
+          {meal.verification_status === 'listed'
+            ? 'Listed'
+            : meal.verification_status?.replaceAll('_', ' ') || 'Checked'}
+          {checked &&
+            ' · ' + checked.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
+        </span>
+        <Details meal={meal} onViewDetails={onViewDetails} />
+      </div>
+    </article>
+  )
+}
+
+function MealSection({ title, meals, highlight, onViewDetails }) {
+  if (!meals.length) return null
+  return (
+    <Rail title={title}>
+      {meals.slice(0, 32).map((meal, i) => (
+        <MealCard
+          key={meal.id}
+          meal={meal}
+          featured={i === 0 && highlight}
+          onViewDetails={onViewDetails}
+        />
+      ))}
+    </Rail>
+  )
+}
+
+function distinctLocations(meals) {
+  const seen = new Set()
+  return meals.filter((meal) => {
+    const key = meal.location?.id ?? meal.restaurant_id
+    if (seen.has(key)) return false
+    seen.add(key)
+    return true
+  })
+}
+
+export function Discovery({ data, budget, sort, onViewDetails }) {
+  const best = data.featured
+  const over = budget && best.price > Number(budget)
+  const all = data.feed?.length ? data.feed : data.meals_under_budget
+  const eligible = all.filter((m) => !budget || m.price <= Number(budget))
+  const affordable = eligible.filter((m) => m.price < 10 && m.kind === 'meal')
+  const cheapFirst = !budget && sort === 'price' && affordable.some((m) => m.id === best.id)
+  const primary = over
+    ? [best]
+    : [best, ...(cheapFirst ? affordable : eligible).filter((m) => m.id !== best.id)]
+  const ids = new Set(primary.slice(0, 32).map((m) => m.id))
+  const others = eligible.filter((m) => !ids.has(m.id))
+  const nearby =
+    sort === 'distance_miles'
+      ? []
+      : distinctLocations(
+          eligible
+            .filter((m) => m.distance_miles != null)
+            .sort((a, b) => a.distance_miles - b.distance_miles),
+        )
+  const recent = distinctLocations(
+    others
+      .filter((m) => m.last_checked && Date.parse(m.last_checked) > Date.now() - 7 * 86400000)
+      .sort((a, b) => Date.parse(b.last_checked) - Date.parse(a.last_checked)),
+  )
+  const title = over
+    ? 'Closest to your budget'
+    : cheapFirst
+      ? 'Meals under $10'
+      : budget
+        ? 'Up to $' + budget
+        : sort === 'distance_miles'
+          ? 'Closest to you'
+          : 'Around Berkeley'
+  const highlight = over
+    ? 'Above budget'
     : sort === 'distance_miles'
       ? 'Closest'
       : sort === 'recommended'
         ? 'Recommended'
-        : meal.verification_status === 'listed'
+        : best.verification_status === 'listed'
           ? 'Lowest listed price'
-          : 'Best price'
+          : 'Lowest price'
   return (
-    <section className="featured" aria-labelledby="featured-title">
-      <div>
-        <span className="badge">
-          <Sparkles />
-          {reason}
-        </span>
-        <h2 id="featured-title">{meal.name}</h2>
-        <MealInfo meal={meal} />
-        <Nutrition meal={meal} />
-      </div>
-      <div className="featured-action">
-        <Price meal={meal} />
-        <Details meal={meal} onViewDetails={onViewDetails} />
-      </div>
-    </section>
-  )
-}
-
-export function MealSection({ title, meals, reason, onViewDetails }) {
-  if (!meals.length) return null
-  return (
-    <Rail title={title}>
-      {meals.map((meal) => (
-        <article className="meal-card" key={meal.id}>
-          <div className="meal-top">
-            <h3>{meal.name}</h3>
-            <Price meal={meal} />
-          </div>
-          <MealInfo meal={meal} />
-          <Nutrition meal={meal} />
-          <div className="meal-bottom">
-            <span>{reason}</span>
-            <Details meal={meal} onViewDetails={onViewDetails} />
-          </div>
-        </article>
-      ))}
-    </Rail>
+    <>
+      <MealSection
+        meals={primary}
+        title={title}
+        highlight={highlight}
+        onViewDetails={onViewDetails}
+      />
+      {nearby.length > 0 && (
+        <MealSection meals={nearby} title="Nearby restaurants" onViewDetails={onViewDetails} />
+      )}
+      <MealSection
+        meals={recent.filter((m) => !nearby.some((n) => n.id === m.id))}
+        title="Recently checked menus"
+        onViewDetails={onViewDetails}
+      />
+      <MealSection
+        meals={others.filter((m) => ![...recent, ...nearby].some((n) => n.id === m.id))}
+        title="More around Berkeley"
+        onViewDetails={onViewDetails}
+      />
+    </>
   )
 }
 

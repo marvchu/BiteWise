@@ -17,7 +17,7 @@ export function useRestaurantSearch(submittedSearch, budget, coordinates, sort, 
       setIsSearching(true)
       setError('')
       const params = new URLSearchParams(filters)
-      params.set('sort',sort)
+      params.set('sort', sort)
       if (submittedSearch.query) params.set('query', submittedSearch.query)
       if (budget) params.set('max_price', budget)
       if (coordinates) {
@@ -25,13 +25,15 @@ export function useRestaurantSearch(submittedSearch, budget, coordinates, sort, 
         params.set('longitude', coordinates.longitude)
       }
       try {
-        const response = await fetch(`/api/restaurants?${params.toString()}`, { signal: controller.signal })
+        const response = await fetch(`/api/restaurants?${params.toString()}`, {
+          signal: controller.signal,
+        })
         if (!response.ok) throw new Error('Search request failed')
         setResults(await response.json())
       } catch (requestError) {
         if (requestError.name === 'AbortError') return
         setResults([])
-        setError('Could not load restaurant results. Make sure the BiteWise API is running.')
+        setError('We couldn’t load restaurants. Check your connection and try again.')
       } finally {
         if (!controller.signal.aborted) {
           setHasSearched(true)

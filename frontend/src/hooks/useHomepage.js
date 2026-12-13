@@ -26,11 +26,20 @@ export function useHomepage(budget, coordinates, sort = 'price', filters = '') {
           signal: controller.signal,
         })
         if (!response.ok) throw new Error('Homepage request failed')
-        setData(await response.json())
+        const home = await response.json()
+        if (!controller.signal.aborted) setData(home)
+        // The homepage has a five-item limit. Keep it usable if the larger feed fails.
+        if (home.featured && !controller.signal.aborted) {
+          setIsLoading(false)
+          const feed = await fetch('/api/menu-items?' + params, { signal: controller.signal })
+            .then((response) => (response.ok ? response.json() : null))
+            .catch(() => null)
+          if (!controller.signal.aborted && Array.isArray(feed)) setData({ ...home, feed })
+        }
       } catch (requestError) {
         if (requestError.name !== 'AbortError') {
           setData(null)
-          setError('Could not load recommendations. Make sure the BiteWise API is running.')
+          setError('We couldn’t load food near Berkeley. Check your connection and try again.')
         }
       } finally {
         if (!controller.signal.aborted) setIsLoading(false)

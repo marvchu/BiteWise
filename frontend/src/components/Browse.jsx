@@ -15,7 +15,7 @@ import {
   Hamburger,
   IceCreamBowl,
   Fish,
-  Utensils,
+  CookingPot,
   CakeSlice,
   EggFried,
 } from 'lucide-react'
@@ -105,19 +105,38 @@ export function Rail({ title, children, compact = false }) {
   )
 }
 
+function TacoIcon() {
+  return (
+    <svg aria-hidden="true" viewBox="0 0 24 24" stroke="currentColor" strokeLinejoin="round">
+      <path d="M4 19Q1 18 2 13Q1 9 5 9Q4 5 9 6Q11 2 16 7M4 19Q8 4 16 7Q21 8 22 19Z" />
+      <path d="M10 15h2m2-4h2m1 5h2" />
+    </svg>
+  )
+}
+function BurritoIcon() {
+  return (
+    <svg aria-hidden="true" viewBox="0 0 24 24" stroke="currentColor" strokeLinejoin="round">
+      <path d="M3 15L14 3Q22 1 22 10L10 22L5 21Z" />
+      <path d="M9 9L13 19M13 5Q13 11 20 12M6 12L11 14" />
+    </svg>
+  )
+}
 const foods = [
-  ['Bowls', 'bowl', Soup],
-  ['Pizza', 'pizza', Pizza],
+  ['Bowls', 'bowl', CookingPot],
+  ['Tacos', 'taco', TacoIcon],
+  ['Breakfast', 'breakfast', EggFried],
   ['Burgers', 'burger', Hamburger],
   ['Sandwiches', 'sandwich', Sandwich],
+  ['Burritos', 'burrito', BurritoIcon],
   ['Salads', 'salad', Salad],
+  ['Noodles', 'noodle', Soup],
   ['Coffee', 'coffee', Coffee],
-  ['Breakfast', 'breakfast', EggFried],
+
   ['Seafood', 'seafood', Fish],
   ['Ice cream', 'ice cream', IceCreamBowl],
+  ['Pizza', 'pizza', Pizza],
   ['Steak', 'steak', Beef],
   ['Dessert', 'dessert', CakeSlice],
-  ['Noodles', 'noodle', Utensils],
 ]
 export function FoodShortcuts({ search, selected }) {
   return (
@@ -127,7 +146,7 @@ export function FoodShortcuts({ search, selected }) {
           key={term}
           className="shortcut"
           aria-pressed={selected === term}
-          onClick={() => search(term)}
+          onClick={() => search(selected === term ? '' : term)}
         >
           <span>
             <Icon aria-hidden="true" />

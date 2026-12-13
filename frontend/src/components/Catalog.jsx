@@ -23,15 +23,9 @@ const options = {
     ['delivery', 'Delivery menu'],
   ],
   verified_days: ['Any recent check', ['1', 'Checked today (24h)'], ['7', 'Checked this week']],
-  max_miles: [
-    'Any distance',
-    ['0.5', 'Within ½ mile'],
-    ['1', 'Within a mile'],
-    ['2', 'Within 2 miles'],
-  ],
 }
 
-export function CatalogFilters({ filters, setFilters, located, primary = false }) {
+export function CatalogFilters({ filters, setFilters, primary = false }) {
   if (primary)
     return (
       <select
@@ -51,7 +45,7 @@ export function CatalogFilters({ filters, setFilters, located, primary = false }
   return (
     <div className="filter-strip secondary">
       {Object.entries(options).map(([name, [label, ...values]]) =>
-        name === 'kind' || (name === 'max_miles' && !located) ? null : (
+        name === 'kind' ? null : (
           <select
             className="chip"
             key={name}

@@ -51,7 +51,7 @@ export function SearchBar({ budget, query, isSearching, onBudgetChange, onQueryC
           <input
             type="search"
             aria-label="Search food or restaurants"
-            placeholder="Meals or restaurants"
+            placeholder="Search food or restaurants"
             value={query}
             onChange={(e) => onQueryChange(e.target.value)}
           />
@@ -82,7 +82,7 @@ export function SearchBar({ budget, query, isSearching, onBudgetChange, onQueryC
 export function FilterChips({ sort, onSortChange, location, filters, setFilters }) {
   const [expanded, setExpanded] = useState(false)
   const more = Object.entries(filters).filter(
-    ([key, v]) => key !== 'kind' && v && (key !== 'max_miles' || location.coordinates),
+    ([key, v]) => !['kind', 'max_miles'].includes(key) && v,
   ).length
   return (
     <div className="filter-area">
@@ -101,6 +101,31 @@ export function FilterChips({ sort, onSortChange, location, filters, setFilters 
             </option>
           </select>
         </label>
+        {location.coordinates ? (
+          <select
+            className="chip"
+            aria-label="Distance"
+            value={filters.max_miles || ''}
+            onChange={(e) => setFilters({ ...filters, max_miles: e.target.value })}
+          >
+            <option value="">Any distance</option>
+            <option value="0.5">Within ½ mile</option>
+            <option value="1">Within a mile</option>
+            <option value="2">Within 2 miles</option>
+          </select>
+        ) : (
+          <button
+            className="chip"
+            disabled={location.isLocating}
+            onClick={() => {
+              onSortChange('distance_miles')
+              location.requestLocation()
+            }}
+          >
+            <MapPin />
+            Nearby
+          </button>
+        )}
         <CatalogFilters filters={filters} setFilters={setFilters} primary />
         <button
           className={'chip' + (more || expanded ? ' active' : '')}
@@ -116,19 +141,7 @@ export function FilterChips({ sort, onSortChange, location, filters, setFilters 
           </button>
         )}
       </div>
-      {expanded && (
-        <CatalogFilters
-          filters={filters}
-          setFilters={setFilters}
-          located={Boolean(location.coordinates)}
-        />
-      )}
-      <p className="location-status" role="status">
-        {location.error ||
-          (location.coordinates
-            ? 'Walk times use an estimated route and a pace of 80 meters per minute.'
-            : '')}
-      </p>
+      {expanded && <CatalogFilters filters={filters} setFilters={setFilters} />}
     </div>
   )
 }
