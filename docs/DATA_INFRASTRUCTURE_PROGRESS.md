@@ -6,7 +6,7 @@ Branch Marvin/data-infra-verification, baseline c5a33e4. Acquisition and source-
 - [x] 1–4. Additive schema, evidence, validation, source and branch identity, deduplication.
 - [x] 5–6. Durable jobs, bounded conditional refresh and recovery.
 - [x] 7–8. History, freshness, expiration and conflict resolution.
-- [ ] 9–11. Health dashboard, moderation, community and restaurant intake.
+- [x] 9–11. Health dashboard, moderation, community and restaurant intake.
 - [ ] 12. Search and frontend integration.
 - [ ] 13–14. Monitoring, migration and concurrency checks, test and deployment handoff.
 
@@ -18,3 +18,5 @@ Phases 2–4. Privileged registration and offline adapter contract in CATALOG_CO
 Phases 5–6. 78 tests pass. Worker verified against empty PostgreSQL. Only allowlisted and permitted HTTPS sources. Metadata-only adaptation remains pending. Immutable evidence caches prior successful extractions.
 
 Phases 7–8. 81 tests pass. Latest eligible observations per source, then trust and time. Equal-priority simultaneous conflicts withheld. Fourteen-day prices and seven-day notice verification windows. Only test sessions bypass publication for pre-existing fixture tests.
+
+Phases 9–11. /ops, /contribute and /restaurant added. Approval is separate from publication. Manual review of sanitized photos, no OCR. 84 tests pass, frontend lint and build pass.

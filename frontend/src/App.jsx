@@ -332,6 +332,7 @@ function App() {
             />
           </>
         ) : null}
+        <footer className="contribution-links"><a href="/contribute">Share a food tip</a> · <a href="/restaurant">Restaurant updates</a></footer>
       </main>
       {selectedMeal ? <MealDetailsDialog meal={selectedMeal} location={location} onClose={() => setSelectedMeal(null)} /> : null}
     </div>

@@ -218,3 +218,76 @@ def test_untrusted_and_legacy_hidden(catalog):
     s = register(db, spec(reliability="community"))
     ingest(db, s.id, snapshot())
     assert not list_menu_items(db)
+
+
+from app.main import app
+from db.session import get_db
+from fastapi.testclient import TestClient
+
+
+@pytest.fixture
+def api(catalog, monkeypatch):
+    monkeypatch.setenv("BITEWISE_ADMIN_TOKEN", "a" * 40)
+    monkeypatch.setitem(app.dependency_overrides, get_db, lambda: catalog)
+    with TestClient(app) as client:
+        yield client
+
+
+def test_admin(catalog, api):
+    db = catalog
+    s = register(db, spec(reliability="third_party"))
+    ingest(db, s.id, snapshot())
+    db.commit()
+    assert api.get("/ops/report").status_code == 403
+    assert api.get("/menu-items").json() == []
+    api.headers["Authorization"] = "Bearer " + "a" * 40
+    report = api.get("/ops/report").json()
+    assert report["metrics"]["pending_reviews"] == 1
+    assert api.post(
+        "/ops/review/1/approve", json={"reason": "verified by staff"}
+    ).is_success
+    assert api.get("/homepage").json()["featured"]["price"] == 9.95
+    assert api.post("/ops/source/1/disable", json={"reason": "broken"}).is_success
+    assert api.get("/menu-items/1").status_code == 404
+
+
+def test_owner(catalog, api):
+    register(catalog, spec())
+    catalog.commit()
+    data = dict(
+        role="restaurant",
+        kind="ownership",
+        restaurant_id=1,
+        description="Test listing",
+        url="https://example.org/",
+        observed=now(),
+    )
+    result = api.post("/contributions", json=data).json()
+    update = dict(data, kind="menu", ownership_id=result["id"], proof=result["proof"])
+    assert api.post("/contributions", json=update).status_code == 403
+    api.headers["Authorization"] = "Bearer " + "a" * 40
+    assert api.post(
+        "/ops/submission/1/approve", json={"reason": "independent callback verified"}
+    ).is_success
+    assert api.post("/contributions", json=dict(update, proof="bad")).status_code == 403
+    assert api.post("/contributions", json=update).status_code == 201
+    assert api.post("/contributions", json=update).status_code == 409
+    assert result["proof"] not in api.get("/ops/submission/2").text
+    assert api.post("/ops/submission/1/revoke", json={"reason": "expired"}).is_success
+    assert api.post("/contributions", json=update).status_code == 403
+    assert api.get("/menu-items").json() == []
+
+
+def test_student(catalog, api):
+    data = dict(
+        role="community",
+        kind="opening",
+        suggestion="New",
+        description="Student report",
+        observed=now(),
+    )
+    assert api.post("/contributions", json=dict(data, photo="bad")).status_code == 422
+    assert api.post("/contributions", json=data).status_code == 201
+    for _ in range(8):
+        assert api.post("/contributions", json=data).status_code == 409
+    assert api.post("/contributions", json=data).status_code == 429
