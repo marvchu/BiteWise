@@ -25,7 +25,7 @@ from acquisition.contract import (
 )
 from acquisition.extract.base import ExtractionOutcome, RawItem, stable_id
 from acquisition.extract.html_menu import discover_links, extract_html, extract_jsonld, html_lines, soupify
-from acquisition.extract.offers import detect_offers
+from acquisition.extract.offers import consolidate, detect_offers
 from acquisition.extract.pdf_menu import extract_image, extract_pdf
 from acquisition.http import FetchError, Fetcher, FetchResult
 from acquisition.providers import detect_site_builder, policy, provider_for_url
@@ -366,7 +366,7 @@ class Acquirer:
                 status=ExtractionStatus.BLOCKED, discovered_from="osm/website", refresh_interval_days=7))
 
         result.items = _dedupe_records(result.items)
-        result.offers = _dedupe_offers(result.offers)
+        result.offers = consolidate(_dedupe_offers(result.offers))
         result.seconds = time.monotonic() - started
         return result
 

@@ -20,7 +20,7 @@ from decimal import Decimal
 from typing import Iterable, Optional
 
 from acquisition.extract.base import RawItem
-from acquisition.extract.prices import NON_ITEM_RE, find_prices, price_only, size_prices
+from acquisition.extract.prices import NON_ITEM_RE, SIZE_ONLY_RE, find_prices, price_only, size_prices
 
 LEADER_RE = re.compile(r"\s*(?:\.{2,}|…+|_{2,}|-{2,}|·+)\s*")
 WORD_RE = re.compile(r"[A-Za-z]")
@@ -217,6 +217,23 @@ def parse_lines(lines: Iterable[str], headings: Optional[set[str]] = None, metho
                 name = line[: line.lower().find(sizes[0]["label"].lower())] or pending_name or name
             if not name.strip(" .-–—:") and pending_name:
                 name = pending_name
+            if SIZE_ONLY_RE.match(name.strip(" .-–—:")):
+                # "REG $10.00" / "Large (10 whole) $135" belongs to the previous item as a size.
+                label = name.strip(" .-–—:")
+                if pending_name is not None:
+                    item = _emit(pending_name, pending_desc, prices, section, pending_evidence + [line], 0.8,
+                                 [{"label": label, "price": str(p)} for p in prices])
+                    finish(item)
+                    reset()
+                    continue
+                target = last_item
+                if target is not None:
+                    for price in prices:
+                        target.sizes.append({"label": label, "price": str(price)})
+                        target.price_max = max(filter(None, [target.price_max, target.price, price]))
+                    target.evidence = (target.evidence + " | " + line)[:500]
+                reset()
+                continue
             desc = pending_desc if name == pending_name else []
             if rest and not find_prices(rest):
                 desc = desc + [rest]

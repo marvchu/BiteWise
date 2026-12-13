@@ -107,12 +107,32 @@ NON_ITEM_RE = re.compile(
 )
 
 
+DRINK_SECTION_RE = re.compile(
+    r"\b(red|white|ros[eé]|sparkling|bubbles|by the glass|by the bottle|bottles?|wines?|vino|spirits?|whiske?y|"
+    r"bourbon|tequila|mezcal|gin|vodka|rum|amaro|liqueurs?|ciders?|on tap|taps?|brews?|sake|soju|cocktails?|"
+    r"mocktails?|n/?a beverages?|zero proof|espresso|tea|teas|boba|milk tea|latte|smoothies?|juices?)\b", re.I)
+RETAIL_RE = re.compile(r"\b(shop|products?|merch|merchandise|bundles?|gift|retail|whole bean|beans|loose leaf|"
+                       r"bags?|tins?|subscriptions?|apparel|t-?shirts?|mugs?|grocery|pantry|wholesale|bottle shop)\b", re.I)
+SIZE_ONLY_RE = re.compile(
+    r"^\s*(reg(ular)?|sm(all)?|md|med(ium)?|lg|large|x-?large|xl|half|full|single|double|triple|whole|"
+    r"half order|full order|cup|bowl|pint|quart|\d+\s?(oz|pc|pcs|piece|pieces|in|inch))\b\.?\s*(\(.*\))?\s*$",
+    re.I,
+)
+MAX_MEAL_PRICE = Decimal("60.00")  # above this a single-person meal is implausible (trays, bottles, platters)
+
+
 def classify_item(name: str, section: Optional[str], price: Optional[Decimal]) -> tuple[bool, Optional[bool]]:
     """Return (is_addon, is_meal). ``is_meal`` is None when we cannot tell."""
     section = section or ""
     is_addon = bool(ADDON_NAME_RE.search(name)) or (bool(ADDON_SECTION_RE.search(section)) and not DRINK_RE.search(section))
     if is_addon:
         return True, False
+    if RETAIL_RE.search(section) or RETAIL_RE.search(name):
+        return False, False
+    if DRINK_SECTION_RE.search(section) and not re.search(r"\b(food|plates?|bites|snacks|bowls?|sandwich|toast)\b", section, re.I):
+        return False, False
+    if price is not None and price > MAX_MEAL_PRICE:
+        return False, False
     if DRINK_RE.search(section) or (DRINK_RE.search(name) and not re.search(r"\b(bowl|plate|sandwich|burrito|combo)\b", name, re.I)):
         return False, False
     if DESSERT_RE.search(section) or DESSERT_RE.search(name):

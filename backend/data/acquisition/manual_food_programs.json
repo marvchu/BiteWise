@@ -1,0 +1,22 @@
+{
+ "note": "Manually registered campus food programs. Each entry was read by a person/agent from the cited public page because the site refuses automated clients. Re-verify by hand before each term.",
+ "records": [
+  {
+   "title": "Basic Needs Food Pantry",
+   "host_name": "UC Berkeley Basic Needs Center",
+   "location_name": "bNorth, lower level of MLK Jr. Student Union",
+   "food_description": "free groceries and pantry staples",
+   "food_certainty": "guaranteed",
+   "audience": "students",
+   "eligibility": "UC Berkeley students (undergrad, grad, visiting scholars, postdocs); Cal ID or Cal ID number required; up to once per week; join the virtual line during open hours",
+   "rsvp_required": true,
+   "registration_url": "https://basicneeds.berkeley.edu/pantry",
+   "starts_at": "2027-01-19T13:00:00-08:00",
+   "recurring": "weekly during term. Fall 2026 posted hours: Mon 1-2:30pm, 3-4:30pm; Tue 1-2:30pm, 3-4:30pm, 5-6:30pm; Wed 1-2:30pm, 3-4:30pm; Thu 11am-12:30pm, 1-2:30pm, 3-4:30pm; Fri 12-1:30pm, 2-3:30pm. Spring 2027 hours not yet published.",
+   "source_url": "https://basicneeds.berkeley.edu/pantry",
+   "source_name": "basicneeds.berkeley.edu",
+   "evidence": "The Basic Needs Center will be closed for Winter Break starting Friday, 12/11. | Welcome Center & Food Pantry Reopens: Tues, 1/19 at 1pm | Food Pantry Hours (Fall 2026) ... | This resource is only for UC Berkeley Students | You can visit up to once per week. | You need your Cal ID or Cal ID Number.",
+   "verified_at": "2026-12-13T21:50:00+00:00"
+  }
+ ]
+}

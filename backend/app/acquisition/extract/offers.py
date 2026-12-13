@@ -45,6 +45,18 @@ DATE_RE = re.compile(
 FOOD_WORDS = re.compile(r"\b(food|bites?|appetizers?|apps|snacks?|wings?|fries|tacos?|sliders?|pizza|burgers?|"
                         r"oysters?|plates?|menu items?|small plates|nachos|dumplings?|sandwich|bowl|meal)\b", re.I)
 DRINK_ONLY_WORDS = re.compile(r"\b(beer|beers|wine|wines|cocktails?|drinks?|pints?|well drinks|draft|sake|soju|margaritas?)\b", re.I)
+JUNK_RE = re.compile(
+    r"^\s*[\"“”']|\b(enter promo code|promo code$|coupon code:?$|coupon code \(optional\)|sign in to|log in to|"
+    r"discount code, and more|serum|\d+\s?ml\b|gallon|fuel|shipping|subscriptions?|merch|newsletter sign|"
+    r"visited here|we went|i ordered|i had|ordered beer|review)\b",
+    re.I,
+)
+NON_STUDENT_ELIGIBILITY_RE = re.compile(r"(\b55\+|\bseniors?\b|\bage \d{2}\+|\bmilitary\b|\bveterans?\b|\bteachers?\b|"
+                                        r"\bfirst responders?\b|\bhealthcare workers?\b)", re.I)
+REQUIRED_PURCHASE_RE = re.compile(r"\b(?:orders?|purchases?)\s+(?:of\s+)?(?:over\s+)?\$\d+(?:\.\d{2})?\+?|"
+                                  r"\$\d+(?:\.\d{2})?\+?\s+(?:or more|orders?|purchases?|minimum)|"
+                                  r"\bwith (?:every|each|any|the purchase of) [a-z -]{3,30}", re.I)
+DOLLAR_PRICE_RE = re.compile(r"\$\s?(\d{1,3}(?:\.\d{2})?)")
 NEGATIVE_RE = re.compile(r"\b(no longer|discontinued|ended|cancel+ed|not (available|offered)|suspended)\b", re.I)
 
 MONTHS = {m: i for i, m in enumerate(["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"], 1)}
@@ -60,6 +72,8 @@ def parse_days(text: str) -> list[str]:
         start, end = DAY_NAMES.index(_norm_day(match.group(1))), DAY_NAMES.index(_norm_day(match.group(2)))
         span = range(start, end + 1) if start <= end else list(range(start, 7)) + list(range(0, end + 1))
         days.extend(DAY_NAMES[i] for i in span)
+    if re.search(r"\bweekends?\b", text, re.I) and not days:
+        days = ["Sat", "Sun"]
     if re.search(r"\b(daily|every ?day|7 days)\b", text, re.I) and not days:
         days = list(DAY_NAMES)
     if not days:
@@ -87,9 +101,15 @@ def _to_24h(hour: str, minute: Optional[str], meridiem: Optional[str], default_p
     return f"{h:02d}:{m:02d}"
 
 
+TO_CLOSE_RE = re.compile(r"\b(\d{1,2})(?::(\d{2}))?\s*(am|pm)\s*(?:-|–|—|to|until|til)\s*close\b", re.I)
+
+
 def parse_time_range(text: str) -> tuple[Optional[str], Optional[str]]:
     match = TIME_RANGE_RE.search(text)
     if not match:
+        close = TO_CLOSE_RE.search(text)
+        if close:
+            return _to_24h(close.group(1), close.group(2), close.group(3), default_pm=False), "close"
         return None, None
     h1, m1, mer1, h2, m2, mer2 = match.groups()
     end_mer = mer2 if mer2 and mer2.lower() != "close" else None
@@ -133,17 +153,27 @@ def detect_offers(lines: list[str], *, restaurant_id: str, source_url: str, sour
             if len(line) > 600:
                 continue
             context = _context(lines, i)
-            if NEGATIVE_RE.search(context):
+            if NEGATIVE_RE.search(context) or JUNK_RE.search(line) or NON_STUDENT_ELIGIBILITY_RE.search(context):
+                continue
+            if offer_type in (OfferType.COUPON, OfferType.PERCENT_OFF) and not re.search(
+                    r"\d\s?%|\$\s?\d|\bfree\b|\bbogo\b", context, re.I):
                 continue
             evidence = context[:600]
             title = line.strip()[:120]
-            days = parse_days(context)
-            start_time, end_time = parse_time_range(context)
-            percent = PERCENT_RE.search(context)
-            amount = AMOUNT_OFF_RE.search(context)
-            prices = find_prices(line) or find_prices(context)
+            # Details come from the offer line and at most one following line; wider context is evidence only.
+            detail = _context(lines, i, after=1)
+            # "Wed. Dec. 2 - Thurs. Dec. 31" is a date range, not recurring weekdays.
+            days = parse_days(re.sub(r"\b(mon|tue|wed|thu|fri|sat|sun)[a-z]*\.?,?\s+(?=(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s+\d)",
+                                     " ", detail, flags=re.I))
+            start_time, end_time = parse_time_range(detail)
+            percent = PERCENT_RE.search(detail)
+            amount = AMOUNT_OFF_RE.search(detail)
+            nxt = lines[i + 1] if i + 1 < len(lines) else ""
+            dollar = DOLLAR_PRICE_RE.search(line) or (DOLLAR_PRICE_RE.fullmatch(nxt.strip()) if nxt else None)
+            prices = [(Decimal(dollar.group(1)).quantize(Decimal("0.01")), 0, 0)] if dollar else []
             percent = PERCENT_RE.search(line) or percent
-            dates = parse_dates(context, today)
+            required = REQUIRED_PURCHASE_RE.search(detail)
+            dates = parse_dates(detail, today)
             status = OfferStatus.UNVERIFIED
             start_date = end_date = None
             if dates:
@@ -167,9 +197,10 @@ def detect_offers(lines: list[str], *, restaurant_id: str, source_url: str, sour
                 offer_type=offer_type,
                 title=title,
                 description=context[:400] if context != title else None,
-                promo_price=prices[0][0] if prices and offer_type not in (OfferType.PERCENT_OFF,) else None,
+                promo_price=prices[0][0] if prices and offer_type not in (OfferType.PERCENT_OFF,) and not required else None,
                 discount_percent=Decimal(percent.group(1)) if percent else None,
                 discount_amount=Decimal(amount.group(1)) if amount else None,
+                required_purchase=required.group(0) if required else None,
                 days=days,
                 start_time=start_time,
                 end_time=end_time,
@@ -190,3 +221,26 @@ def detect_offers(lines: list[str], *, restaurant_id: str, source_url: str, sour
             )
             break  # one offer type per line (first, most specific match wins)
     return list(offers.values())
+
+
+def _informativeness(offer: OfferRecord) -> int:
+    return (3 * bool(offer.start_time) + 2 * bool(offer.days) + 2 * bool(offer.promo_price or offer.discount_percent
+            or offer.discount_amount) + 3 * bool(offer.end_date) + (1 if len(offer.title) < 60 else 0))
+
+
+def consolidate(offers: list[OfferRecord]) -> list[OfferRecord]:
+    """One best record per (restaurant, offer type), plus distinct priced specials (e.g. named lunch specials)."""
+    groups: dict[tuple[str, str], list[OfferRecord]] = {}
+    for offer in offers:
+        groups.setdefault((offer.restaurant_id, offer.offer_type.value), []).append(offer)
+    out: list[OfferRecord] = []
+    for group in groups.values():
+        group.sort(key=_informativeness, reverse=True)
+        best = group[0]
+        out.append(best)
+        seen_prices = {best.promo_price}
+        for other in group[1:]:
+            if other.promo_price and other.promo_price not in seen_prices and len(other.title) < 80:
+                out.append(other)
+                seen_prices.add(other.promo_price)
+    return out
